@@ -1,0 +1,96 @@
+<p align="center"><img src="assets/cover.svg" alt="轻舟 Qingzhou · 让长对话轻一点" width="100%"></p>
+
+<p align="center">
+  <a href="https://github.com/1521036689/dsh-qingzhou/releases/tag/v1.1.1">v1.1.1</a> ·
+  <a href="https://github.com/topics/dsh-plugin">DSH 插件</a> ·
+  <a href="LICENSE">MIT</a> ·
+  <a href="CHANGELOG.md">更新记录</a>
+</p>
+
+轻舟是一个 DeepSeek Harness（DSH）社区插件。长对话中暂时看不到的富内容可以休眠，滚回时恢复；历史目录、首屏消息和工作区快照也有各自的减负开关。
+
+Qingzhou is a community plugin for DeepSeek Harness: offscreen content sleeping, faster history outline rebuilds, smaller opening batches, and configurable directories for new workspace snapshots.
+
+## 适用版本
+
+已验收：**Windows 桌面版 DSH 0.2.2-rc.5**。包的兼容范围限定为该版本；其它版本、操作系统和 Web 部署尚未验收。内部接口变化或被锁定时，对应优化停用，面板显示原因。
+
+## 安装
+
+已安装同版本 CLI 的用户，先完全退出桌面端，再运行：
+
+```powershell
+dsh plugin --profile desktop add "git+https://github.com/1521036689/dsh-qingzhou.git#v1.1.1"
+```
+
+重启 DSH，进入 **设置 → 轻舟**。插件已包含构建好的 `client.js`，无安装脚本、构建授权或额外运行依赖。请使用与桌面端相同版本的 CLI；`desktop` profile 由桌面端使用，安装时需完全退出应用。
+
+也可从 [Releases](https://github.com/1521036689/dsh-qingzhou/releases) 下载 `dsh-qingzhou-1.1.1.tgz`，进入下载目录后安装：
+
+```powershell
+dsh plugin --profile desktop add ./dsh-qingzhou-1.1.1.tgz
+```
+
+卸载同样先退出 DSH，再运行 `dsh plugin --profile desktop remove dsh-qingzhou`。设置和已经创建的快照继续保留。
+
+## 功能
+
+| 功能 | 使用方式与行为 |
+|---|---|
+| 轻量呈现 | 已结束消息离开预加载范围后卸载富内容，保留高度占位；滚回时恢复。开放回合、未知状态、焦点和选区受到保护。 |
+| 完整呈现 | 按 Ctrl+F、跨屏选择，或点击面板按钮，恢复全部已加载消息。完成后可手动恢复轻量呈现。 |
+| 首屏消息预算 | 24 / 50 / 原生三档，默认 24；下次打开或重连生效。按原生消息事件计数，向上翻页仍可读取更早历史。 |
+| 滚动预加载 | 节省内存 / 均衡 / 滚动优先，分别为 350 / 900 / 1600px；默认均衡，修改后即时应用。 |
+| 历史目录加速 | 仅优化同步冷重建中的重复数组复制。实时事件继续使用宿主逻辑；面板显示命中次数和停用原因。 |
+| 按需诊断 | 手动采样 8 秒，查看长任务、阻塞合计和最长帧间隔；复制诊断仅含白名单统计。 |
+| 扫描用量 | 按需统计会话、附件、插件数据、缓存及新快照；只读、有界、不跟随链接，明确报告缺失或未完成。 |
+| 自定义新快照目录 | 输入绝对路径后保存；自动创建目录并真实验证可写。只影响未来新快照，旧快照留在原位。 |
+
+## 给快照安个新家
+
+在设置页填写完整路径，例如 `D:/DSH-Qingzhou/snapshots`，点击 **保存目录**。保存后立即影响后续新快照，重启继续使用；留空或点击 **恢复默认** 可以回到默认位置。失败时保留原设置。
+
+Windows 默认目录位于**插件所在盘根目录**下的 `DSH-Qingzhou/snapshots`，例如插件安装在 D 盘时为 `D:/DSH-Qingzhou/snapshots`。插件装在系统盘时，默认目录也在系统盘；希望减轻系统盘占用，请指定其它可写盘。以面板显示的实际目录为准。
+
+![1.1.1 快照目录设置](assets/snapshot-directory.png)
+
+*真实 1.1.1 界面截图，路径已替换为示例。*
+
+插件仅接管系统临时目录中 `dsh-workspace-changes-` 前缀的新目录，不搬移、清理或删除旧快照，不改变全局 TEMP。目标不可用时，创建调用回退到原位置；关闭开关后，后续快照恢复宿主位置。
+
+## 数据与边界
+
+- 设置保存于用户主目录的 `.dsh/qingzhou/settings.json`；修改前保留只读备份。自定义目录会在本机面板中显示。
+- 插件不上传数据、不增加遥测、不发送模型请求。诊断复制不包含对话正文、账号、路径或容量扫描详情。
+- 轻舟保留原生外层节点和已加载事件，不是完整列表虚拟化；首次打开仍由宿主解码日志，实时事件树和会话日志增长仍由宿主管理。
+- 容量扫描仅统计面板列出的目录，不代表整块硬盘或全部 DSH 数据，也不执行清理。
+- 不建议与修改同一历史目录或渲染插槽的其它性能插件叠加。检测到不兼容时会退回原生；组合效果需单独验证。
+
+## 开发与验证
+
+使用 Node.js 24，无需 `npm install`：
+
+```powershell
+npm run check
+npm test
+npm run build
+npm run pack:check
+```
+
+默认测试运行可独立验证的行为，明确跳过 4 项依赖真实宿主的集成测试。运行完整测试时，把 `DSH_TEST_ROOT` 设为 DSH 的运行包目录：该目录应含 `node_modules/@deepseek-ai/dsh-session-projection` 等 0.2.2-rc.5 模块，然后运行 `npm test`。指定目录错误会导致测试失败。
+
+```powershell
+$env:DSH_TEST_ROOT = 'X:/path/to/dsh'
+npm test
+Remove-Item Env:DSH_TEST_ROOT
+```
+
+1.1.1 的桌面验收覆盖目录保存、中文路径、恢复默认、设置持久化、开关、滚回、查找/选区和窄屏。路由另经真实 Node 文件系统测试；**未发起新的模型轮次，尚未在线验收该轮次中的快照创建**。自动测试不能替代这项在线验收。
+
+反馈问题时，请说明 DSH/插件版本、复现步骤及面板状态；可附白名单诊断。截图前请检查路径等个人信息。
+
+## 致谢与许可
+
+历史目录的 preview 和线性折叠思路参考 [dsh-large-proj-perf](https://github.com/orangeofcarl0-sys/dsh-large-proj-perf/tree/5e9898bb6e0c223697db1f90808a7f79b50eecad)，MIT 声明完整保留于 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt)。也调研过 [dsh-coldread-cache](https://github.com/iuuuuuuuu/dsh-coldread-cache) 与 [dsh-render-perf](https://github.com/wendou-chen/dsh-render-perf)。
+
+本项目采用 [MIT 许可](LICENSE)。社区作品，与 DeepSeek 官方无隶属关系。
