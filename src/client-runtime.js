@@ -8,12 +8,17 @@ window.__ModuleLoader__.load({
     try { flush = require('react-dom').flushSync ?? flush; } catch {}
     /* RENDER_CORE */
     const BASE = '/plugins/dsh-qingzhou';
-    const VERSION = '1.1.1';
+    const VERSION = '1.1.5';
     let enabled = false;
+    let manualFold = false;
     let overscan = 900;
     let full = false;
     let revision = 0;
+    let preferenceRevision = 0;
+    let lifecycleRevision = 0;
+    let settingsWrite = null;
     let adapter;
+    let flowAdapter;
     let adapterError = null;
     const listeners = new Set();
     const rows = new Map();
@@ -21,11 +26,16 @@ window.__ModuleLoader__.load({
     const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
     const notify = () => { revision++; for (const fn of listeners) fn(); };
     const applyEnabled = value => { if (enabled !== value) { enabled = value; notify(); } };
-    const applyPreferences = settings => {
+    const applyPreferences = (settings, trackRevision = true) => {
+      const nextFold = settings.manualFold !== false;
+      if (trackRevision && (enabled !== settings.enabled || manualFold !== nextFold
+        || ([350, 900, 1600].includes(settings.overscan) && overscan !== settings.overscan))) preferenceRevision++;
       applyEnabled(settings.enabled);
+      if (manualFold !== nextFold) { manualFold = nextFold; notify(); }
       if ([350, 900, 1600].includes(settings.overscan) && overscan !== settings.overscan) { overscan = settings.overscan; notify(); }
     };
     const setFull = value => { if (full !== value) { full = value; notify(); } };
+    const endedFold = createEndedFoldComponents(React, { subscribe, getSnapshot: () => revision, active: () => manualFold && !full });
     const counts = () => ({ total: rows.size, sleeping: [...rows.values()].filter(x => x.sleeping).length });
     const pretty = bytes => {
       if (!Number.isFinite(bytes)) return '—';
@@ -33,13 +43,39 @@ window.__ModuleLoader__.load({
       const unit = Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024)));
       return (bytes / 1024 ** unit).toFixed(unit < 2 ? 0 : 2) + ' ' + ['B', 'KiB', 'MiB', 'GiB'][unit];
     };
-    async function request(suffix, value) {
-      const response = await fetch(BASE + suffix, value === undefined ? { cache: 'no-store' } : {
-        method: 'POST', headers: { 'content-type': 'application/json', 'x-qingzhou': '1' }, body: JSON.stringify(value),
-      });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? '请求失败（' + response.status + '）');
-      return data;
+    async function request(suffix, value, signal) {
+      const controller = new AbortController();
+      let rejectInterrupted;
+      const interrupted = new Promise((resolve, reject) => { rejectInterrupted = reject; });
+      const cancel = error => { rejectInterrupted(error); controller.abort(error); };
+      const abort = () => cancel(Object.assign(new Error('请求已取消'), { name: 'AbortError' }));
+      const timer = setTimeout(() => cancel(new Error('请求超时，请刷新确认实际结果后重试')), 15000);
+      signal?.addEventListener('abort', abort, { once: true });
+      if (signal?.aborted) abort();
+      try {
+        return await Promise.race([interrupted, (async () => {
+          const response = await fetch(BASE + suffix, value === undefined ? { cache: 'no-store', signal: controller.signal } : {
+            method: 'POST', headers: { 'content-type': 'application/json', 'x-qingzhou': '1' }, body: JSON.stringify(value), signal: controller.signal,
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error ?? '请求失败（' + response.status + '）');
+          return data;
+        })()]);
+      } finally { clearTimeout(timer); signal?.removeEventListener('abort', abort); }
+    }
+    async function savePreferences(value, lifecycle) {
+      const previous = settingsWrite;
+      let release;
+      const queued = new Promise(resolve => { release = resolve; });
+      settingsWrite = queued;
+      try {
+        if (previous) await previous;
+        if (lifecycle !== lifecycleRevision) throw new Error('轻舟已卸载，设置请求已取消');
+        return await request('/settings', value);
+      } finally {
+        if (settingsWrite === queued) settingsWrite = null;
+        release();
+      }
     }
     function scrollRoot(element) {
       let parent = element.parentElement;
@@ -79,6 +115,8 @@ window.__ModuleLoader__.load({
       } catch { return true; }
     }
     function makeBoundary(Original) {
+      const EndedControl = endedFold?.wrapControl(Original);
+      const EndedAssistant = endedFold?.wrapAssistant(Original);
       function QingzhouMessage(props) {
         useSyncExternalStore(subscribe, () => revision, () => revision);
         const ref = useRef(null);
@@ -112,10 +150,11 @@ window.__ModuleLoader__.load({
         return h('div', {
           ref, className: 'qz-message', 'data-qz-state': sleeping ? 'sleep' : 'awake',
           style: sleeping ? { height: height.current + 'px' } : undefined,
-          tabIndex: sleeping ? 0 : undefined,
+          tabIndex: sleeping ? 0 : -1,
           'aria-label': sleeping ? '历史内容，滚动到此处自动加载' : undefined,
           onFocus: () => setAwake(true),
-        }, sleeping ? null : h(Original, props));
+        }, sleeping ? null : h(EndedControl && props.node?.kind === 'turn-process' ? EndedControl
+          : EndedAssistant && props.node?.kind === 'assistant-step' ? EndedAssistant : Original, props));
       }
       QingzhouMessage.displayName = 'QingzhouMessage';
       return QingzhouMessage;
@@ -145,40 +184,62 @@ window.__ModuleLoader__.load({
       const [sample, setSample] = useState(null);
       const [copyStatus, setCopyStatus] = useState('');
       const [reportText, setReportText] = useState('');
+      const [history, setHistory] = useState(null);
+      const [historyBusy, setHistoryBusy] = useState(false);
+      const [historyError, setHistoryError] = useState(null);
+      const [historyAge, setHistoryAge] = useState(7);
+      const [selectedSnapshots, setSelectedSnapshots] = useState([]);
+      const [confirmCleanup, setConfirmCleanup] = useState(false);
+      const historySequence = useRef(0);
       const sampler = useRef(null);
       const mounted = useRef(true);
       const directoryDirty = useRef(false);
       const sequence = useRef(0);
       const mutating = useRef(false);
+      const reading = useRef(null);
       function accept(result) {
         setData(result); applyPreferences(result.settings);
         if (!directoryDirty.current) setDirectory(result.settings.snapshotDirectory ?? '');
       }
+      function cancelReading() {
+        const current = reading.current; reading.current = null; current?.abort();
+      }
       async function reload() {
-        if (mutating.current) return;
+        if (mutating.current || reading.current) return;
         const token = ++sequence.current;
+        const preferences = preferenceRevision;
+        const controller = new AbortController();
+        reading.current = controller;
         try {
-          const result = await request('/panel');
-          if (!mounted.current || token !== sequence.current) return;
+          const result = await request('/panel', undefined, controller.signal);
+          if (!mounted.current || token !== sequence.current || preferences !== preferenceRevision) return;
           accept(result); setLoadError(null);
         } catch (cause) { if (mounted.current && token === sequence.current) setLoadError(String(cause.message)); }
+        finally { if (reading.current === controller) reading.current = null; }
       }
       useEffect(() => {
         mounted.current = true; void reload();
         const timer = setInterval(() => { if (!document.hidden) { setTick(x => x + 1); void reload(); } }, 2500);
-        return () => { mounted.current = false; sequence.current++; clearInterval(timer); sampler.current?.cancel(); };
+        return () => {
+          mounted.current = false; sequence.current++; clearInterval(timer); sampler.current?.cancel();
+          cancelReading();
+        };
       }, []);
       async function change(value) {
         if (mutating.current) return;
-        mutating.current = true; sequence.current++; setBusy(true); setError(null);
+        const lifecycle = lifecycleRevision;
+        mutating.current = true; sequence.current++; cancelReading(); setBusy(true); setError(null);
         const isDirectory = Object.hasOwn(value, 'snapshotDirectory');
         if (isDirectory) { setDirectoryError(null); setDirectoryStatus('正在验证并保存目录…'); }
         try {
-          const result = await request('/settings', value);
+          const result = await savePreferences(value, lifecycle);
+          if (lifecycle !== lifecycleRevision) return;
+          preferenceRevision++;
           if (mounted.current) {
-            if (isDirectory) { directoryDirty.current = false; setDirectoryStatus(value.snapshotDirectory === '' ? '已恢复默认目录' : '目录已保存，后续新快照将使用此位置'); }
+            if (isDirectory) { directoryDirty.current = false; setDirectoryStatus(value.snapshotDirectory === '' ? '已恢复默认目录' : '目录已保存，后续新快照将使用此位置');
+              historySequence.current++; setHistory(null); setSelectedSnapshots([]); setConfirmCleanup(false); }
             accept(result); setLoadError(null);
-          }
+          } else applyPreferences(result.settings);
         } catch (cause) {
           if (mounted.current) {
             if (isDirectory) { setDirectoryError(cause.message); setDirectoryStatus(''); }
@@ -188,8 +249,9 @@ window.__ModuleLoader__.load({
       }
       async function scan() {
         if (mutating.current) return;
-        mutating.current = true; sequence.current++; setBusy(true); setError(null);
-        try { const result = await request('/scan', {}); if (mounted.current) { accept(result); setLoadError(null); } }
+        const preferences = preferenceRevision;
+        mutating.current = true; sequence.current++; cancelReading(); setBusy(true); setError(null);
+        try { const result = await request('/scan', {}); if (mounted.current && preferences === preferenceRevision) { accept(result); setLoadError(null); } }
         catch (cause) { if (mounted.current) setError(cause.message); }
         finally { mutating.current = false; if (mounted.current) setBusy(false); }
       }
@@ -208,20 +270,48 @@ window.__ModuleLoader__.load({
         try { await navigator.clipboard.writeText(text); if (mounted.current) { setCopyStatus('诊断已复制'); setReportText(''); } }
         catch { if (mounted.current) { setReportText(text); setCopyStatus('可在下方选择并复制诊断'); } }
       }
+      async function loadSnapshotHistory() {
+        if (historyBusy || data?.snapshots?.cleanup?.running) return;
+        const token = ++historySequence.current;
+        setHistoryBusy(true); setHistoryError(null); setConfirmCleanup(false); setSelectedSnapshots([]);
+        try {
+          const result = await request('/snapshots');
+          if (mounted.current && token === historySequence.current) setHistory(result);
+        } catch (cause) { if (mounted.current) setHistoryError(cause.message); }
+        finally { if (mounted.current) setHistoryBusy(false); }
+      }
+      async function cleanSnapshots() {
+        if (!confirmCleanup || !history?.token || !selectedSnapshots.length || historyBusy) return;
+        setHistoryBusy(true); setHistoryError(null);
+        try {
+          const result = await request('/snapshots/cleanup', { token: history.token, ids: selectedSnapshots, confirm: true });
+          if (mounted.current) { accept(result); setHistory(value => ({ ...value, token: null })); setSelectedSnapshots([]); setConfirmCleanup(false); }
+        } catch (cause) { if (mounted.current) setHistoryError(cause.message); }
+        finally { if (mounted.current) setHistoryBusy(false); }
+      }
       const metrics = counts();
       const status = adapter?.status();
+      const foldReason = manualFold && flowAdapter?.status().reason;
       const optimized = enabled && !full && status?.compatible && status.wrapped > 0;
       const categories = data?.scan?.categories ?? [];
       const total = categories.reduce((sum, row) => sum + row.bytes, 0);
-      const incomplete = categories.some(row => row.truncated || row.errors);
+      const incomplete = categories.some(row => row.truncated || row.errors || row.skippedLinks);
       const colors = ['#74d7c0', '#75a8e7', '#b4a4e9', '#e4bc79', '#7fb69a'];
       const snapshot = data?.snapshots;
-      const note = error ?? loadError ?? data?.settingsError ?? adapterError ?? status?.reason;
-      return h('main', { className: 'qz-panel' },
+      const cleanup = snapshot?.cleanup;
+      const historyRows = (history?.items ?? []).filter(row => !row.eligible || Date.now() - Math.max(row.createdAt ?? 0, row.modifiedAt ?? 0) >= historyAge * 86400000);
+      const eligibleIds = historyRows.filter(row => row.eligible).slice(0, 100).map(row => row.id);
+      const selectedBytes = (history?.items ?? []).filter(row => selectedSnapshots.includes(row.id)).reduce((sum, row) => sum + row.bytes, 0);
+      const note = error ?? loadError ?? data?.settingsError ?? adapterError ?? status?.reason
+        ?? (foldReason ? '回合折叠未就绪：' + foldReason : null);
+      return h('main', { className: 'qz-panel', 'aria-busy': busy || (!data && !loadError) },
         h('header', { className: 'qz-heading' }, h('div', { className: 'qz-mark' }, h(Mark)),
           h('div', null, h('div', { className: 'qz-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '轻舟'), h('p', null, '让长对话轻一点。')),
           h('span', { className: 'qz-version' }, 'v' + VERSION)),
         note ? h('div', { className: 'qz-alert', role: 'alert' }, note) : null,
+        !data || loadError ? h('div', { className: 'qz-load-status', role: 'status' },
+          !data && !loadError ? '正在读取设置…' : '读取未完成，可重新读取设置。',
+          h('button', { id: 'qz-retry', className: 'qz-button', type: 'button', disabled: busy, onClick: reload }, '重新读取')) : null,
         h('section', { className: 'qz-hero', 'aria-label': '对话呈现状态' },
           h('div', { className: 'qz-hero-top' }, h('span', { className: 'qz-status' }, h('i', { 'data-active': optimized }),
             full ? '完整呈现中' : optimized ? '轻量呈现已开启' : enabled ? '等待聊天界面' : '使用原生呈现'),
@@ -242,6 +332,9 @@ window.__ModuleLoader__.load({
           h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-outline' }, '历史目录加速'),
             h('p', null, data?.performance?.outline?.active ? '本次已加速 ' + ((data.performance.outline.builds ?? 0) + (data.performance.outline.restores ?? 0)) + ' 次重建 · 实时更新沿用原生' : data?.performance?.outline?.reason ?? '等待宿主接口')),
             h(Switch, { id: 'qz-outline', label: '历史目录加速', checked: Boolean(data?.settings.fastOutline), disabled: busy || !data, onChange: value => change({ fastOutline: value }) })),
+          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-ended-fold' }, '回答结束后收起工作步骤'),
+            h('p', null, '收起后仅显示最终回复，失败或含补充输入的回合也可展开。没有最终回复时保留部分答复；输入与错误提示继续显示。')),
+            h(Switch, { id: 'qz-ended-fold', label: '回答结束后收起工作步骤', checked: data?.settings.manualFold !== false, disabled: busy || !data, onChange: value => change({ manualFold: value }) })),
           h('p', { className: 'qz-muted' }, data?.performance?.opening?.active
             ? '首屏分批已就绪 · 本次命中 ' + (data.performance.opening.limited ?? 0) + ' 次'
             : data?.performance?.opening?.reason ?? '等待聊天打开服务')),
@@ -263,7 +356,10 @@ window.__ModuleLoader__.load({
           h('div', { className: 'qz-bar', role: 'img', 'aria-label': '各类应用数据容量分布' }, categories.length ? categories.map((row, index) => h('span', { key: row.id, style: { width: (total ? row.bytes / total * 100 : 0) + '%', background: colors[index] } })) : h('span', { className: 'qz-empty-bar' })),
           h('div', { className: 'qz-categories' }, categories.length ? categories.map((row, index) => h('div', { key: row.id, className: 'qz-category' },
             h('span', { className: 'qz-dot', style: { background: colors[index] } }), h('span', null, row.label),
-            h('strong', null, pretty(row.bytes) + (row.truncated ? '+' : '')), h('small', null, row.missing ? '目录尚未创建' : row.errors ? row.errors + ' 项无法读取' : row.files.toLocaleString('zh-CN') + ' 个文件'))) : h('p', { className: 'qz-muted' }, '会话历史、附件、插件数据与快照会分别列出。'))),
+            h('strong', null, pretty(row.bytes) + (row.truncated ? '+' : '')), h('small', null, row.includedIn ? '已计入' + row.includedIn : row.missing ? '目录尚未创建' : [
+              row.files.toLocaleString('zh-CN') + ' 个文件', row.errors ? row.errors + ' 项无法读取' : null, row.skippedLinks ? row.skippedLinks + ' 项链接已跳过' : null,
+              row.excludedDirectories ? '已扣除 ' + row.excludedDirectories + ' 处重叠目录' : null,
+            ].filter(Boolean).join(' · ')))) : h('p', { className: 'qz-muted' }, '会话历史、附件、插件数据与快照会分别列出。'))),
         h('section', { className: 'qz-snapshot', 'aria-label': '工作区快照位置' },
           h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '给快照安个新家'), h('p', null, '为后续工作区快照指定目录，文件对比照常使用。')),
             h(Switch, { id: 'qz-snapshots', label: '使用指定目录保存新快照', checked: Boolean(data?.settings.snapshotEnabled), disabled: busy || !data, onChange: value => change({ snapshotEnabled: value }) })),
@@ -279,13 +375,47 @@ window.__ModuleLoader__.load({
               h('button', { className: 'qz-button', type: 'submit', disabled: busy || !data || (directory ?? '') === (data?.settings.snapshotDirectory ?? '') }, busy ? '处理中…' : '保存目录'),
               h('button', { id: 'qz-directory-reset', className: 'qz-button', type: 'button', disabled: busy || !data || (!(data?.settings.snapshotDirectory) && !directory), onClick: () => change({ snapshotDirectory: '' }) }, '恢复默认')),
             h('p', { id: 'qz-directory-feedback', className: directoryError ? 'qz-directory-error' : 'qz-muted', role: directoryError ? 'alert' : 'status', 'aria-live': 'polite' },
-              directoryError ?? directoryStatus ?? '')),
+              directoryError ?? (directoryStatus || (data ? (directory ?? '') === (data.settings.snapshotDirectory ?? '') ? '目录未修改，填写新路径后即可保存。' : '目录已修改，点击保存后生效。' : '')))),
           h('p', { className: 'qz-muted' }, snapshot?.error ?? snapshot?.lastError ?? ('本次运行已转存 ' + (snapshot?.routed ?? 0) + ' 个新目录。已有目录保留原位。'))),
+        h('section', { className: 'qz-history', 'aria-label': '清理历史快照' },
+          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '清理历史快照'),
+            h('p', null, '扫描当前、默认及系统临时目录。仅清理早于所有当前宿主启动且至少24小时未变动的快照。')),
+            h('button', { id: 'qz-history-load', className: 'qz-button', type: 'button', disabled: !data || historyBusy || Boolean(cleanup?.running), onClick: loadSnapshotHistory }, historyBusy ? '读取中…' : history ? '刷新列表' : '查看历史快照')),
+          h('p', { className: 'qz-muted' }, '当前运行可能使用的快照、备份、只读文件和链接会保留。清理所选快照后，相应旧文件对比可能无法再查看。'),
+          historyError ? h('p', { className: 'qz-directory-error', role: 'alert' }, historyError) : null,
+          cleanup ? h('div', { className: 'qz-cleanup-result', role: 'status', 'aria-live': 'polite' },
+            cleanup.running ? '正在清理：' + cleanup.results.length + ' / ' + cleanup.total : '清理完成：' + cleanup.results.filter(row => row.deleted).length + ' 个，释放 ' + pretty(cleanup.results.reduce((sum, row) => sum + row.bytes, 0)) + '。刷新列表可查看剩余快照。',
+            cleanup.results.filter(row => row.error).map(row => h('p', { key: row.id }, row.name + '：' + row.error))) : null,
+          history ? h(React.Fragment, null,
+            h('div', { className: 'qz-history-actions' },
+              h('label', { htmlFor: 'qz-history-age' }, '保留近期快照'),
+              h('select', { id: 'qz-history-age', value: historyAge, disabled: historyBusy || Boolean(cleanup?.running), onChange: event => { setHistoryAge(Number(event.target.value)); setSelectedSnapshots([]); setConfirmCleanup(false); } },
+                h('option', { value: 1 }, '1天'), h('option', { value: 7 }, '7天'), h('option', { value: 30 }, '30天')),
+              h('button', { id: 'qz-history-select', className: 'qz-button', type: 'button', disabled: !history.token || !eligibleIds.length || historyBusy || Boolean(cleanup?.running),
+                onClick: () => { setSelectedSnapshots(selectedSnapshots.length ? [] : eligibleIds); setConfirmCleanup(false); } }, selectedSnapshots.length ? '取消选择' : '选择可清理项（最多100个）')),
+            history.truncated || history.errors?.length ? h('p', { className: 'qz-muted' }, '部分目录未完整读取，未确认的内容不会清理。',
+              (history.errors ?? []).map(row => h('span', { key: row.root }, row.root + '：' + row.error + '。'))) : null,
+            h('div', { className: 'qz-history-list' }, historyRows.length ? historyRows.map(row => h('label', { key: row.id, className: 'qz-history-row' },
+              h('input', { type: 'checkbox', 'aria-label': '选择快照 ' + row.name, checked: selectedSnapshots.includes(row.id),
+                disabled: !history.token || !row.eligible || historyBusy || Boolean(cleanup?.running) || (selectedSnapshots.length >= 100 && !selectedSnapshots.includes(row.id)),
+                onChange: event => { setSelectedSnapshots(value => event.target.checked ? [...value, row.id] : value.filter(id => id !== row.id)); setConfirmCleanup(false); } }),
+              h('span', null, h('code', null, row.name), h('small', null, row.root), h('small', null, row.reason ?? '可清理 · ' + new Date(row.modifiedAt).toLocaleString('zh-CN'))),
+              h('strong', null, pretty(row.bytes)))) : h('p', { className: 'qz-muted' }, '没有符合保留期限的历史快照。')),
+            h('div', { className: 'qz-history-actions' }, h('span', { role: 'status' }, '已选 ' + selectedSnapshots.length + ' 个 · ' + pretty(selectedBytes)),
+              h('button', { id: 'qz-history-clean', className: 'qz-button', type: 'button', disabled: !history.token || !selectedSnapshots.length || historyBusy || Boolean(cleanup?.running), onClick: () => setConfirmCleanup(true) }, '清理所选')),
+            confirmCleanup ? h('div', { className: 'qz-cleanup-confirm', role: 'group', 'aria-label': '确认清理所选快照' },
+              h('p', null, '将删除所选 ' + selectedSnapshots.length + ' 个历史快照（' + pretty(selectedBytes) + '），此操作无法撤销。聊天记录与附件不会删除。'),
+              h('div', { className: 'qz-history-actions' }, h('button', { id: 'qz-history-confirm', className: 'qz-button', type: 'button', disabled: historyBusy || Boolean(cleanup?.running), onClick: cleanSnapshots }, '确认清理'),
+                h('button', { className: 'qz-button', type: 'button', disabled: historyBusy, onClick: () => setConfirmCleanup(false) }, '取消'))) : null) : null),
         h('footer', { className: 'qz-footer' }, h('span', null, '历史与附件完整保留'),
           h('p', null, '首次打开仍需读取完整日志，轻舟加速历史目录重建并分批呈现正文。日志增长与实时会话事件树仍由宿主管理。')));
     }
     const apply = ctx => {
+      lifecycleRevision++;
+      settingsWrite = null;
+      adapterError = null;
       const disposers = [];
+      let active = true;
       try {
         if (typeof document !== 'undefined') {
           const style = document.createElement('style'); style.textContent = CSS; style.dataset.qingzhou = VERSION;
@@ -316,21 +446,32 @@ window.__ModuleLoader__.load({
         }));
       } catch (error) { console.warn('轻舟设置页不可用', error); }
       try {
-        if (typeof ctx.slots.entries === 'function' && typeof window !== 'undefined' && window.__DSH_BOOT__?.release?.version === '0.2.2-rc.5') {
+        if (typeof ctx.slots.entries === 'function' && typeof window !== 'undefined' && ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2'].includes(window.__DSH_BOOT__?.release?.version)) {
           adapter = wrapEntries(ctx.slots, 'conversation.chat.node', makeBoundary);
+          if (endedFold) flowAdapter = wrapEntries(ctx.slots, 'conversation.chat.flow', endedFold.wrapFlow);
           disposers.push(() => adapter?.dispose());
-          const stop = ctx.on?.('slots/changed', key => { if (key === 'conversation.chat.node') adapter?.refresh(); });
+          disposers.push(() => flowAdapter?.dispose());
+          const stop = ctx.on?.('slots/changed', key => {
+            if (key === 'conversation.chat.node') adapter?.refresh();
+            if (key === 'conversation.chat.flow') flowAdapter?.refresh();
+          });
           if (typeof stop === 'function') disposers.push(stop);
         } else adapterError = '当前 DSH 版本尚未适配，已保留原生呈现。';
       } catch (error) { adapterError = '当前宿主接口未适配：' + error.message; }
       if (typeof fetch === 'function') {
         let active = true;
-        void request('/panel').then(data => { if (active) applyPreferences(data.settings); }).catch(() => {});
-        disposers.push(() => { active = false; });
+        const controller = new AbortController();
+        const initialRevision = preferenceRevision;
+        void request('/panel', undefined, controller.signal).then(data => { if (active && preferenceRevision === initialRevision) applyPreferences(data.settings, false); }).catch(() => {});
+        disposers.push(() => { active = false; controller.abort(); });
       }
       console.info('轻舟 client 已激活，消息适配=' + (adapter?.status().wrapped ?? 0));
       return () => {
-        applyEnabled(false); setFull(false);
+        if (!active) return;
+        active = false;
+        lifecycleRevision++;
+        settingsWrite = null;
+        manualFold = false; applyEnabled(false); setFull(false); notify();
         for (const dispose of disposers.reverse()) { try { dispose?.(); } catch {} }
       };
     };

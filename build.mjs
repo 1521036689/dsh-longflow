@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.dirname(fileURLToPath(import.meta.url));
-const core = (await Promise.all(['src/render-core.js', 'src/diagnostics.js'].map(file => fs.readFile(path.join(root, file), 'utf8')))).join('\n').replaceAll('export function ', 'function ');
+const core = (await Promise.all(['src/render-core.js', 'src/diagnostics.js', 'src/ended-fold.js'].map(file => fs.readFile(path.join(root, file), 'utf8')))).join('\n').replaceAll('export function ', 'function ');
 const css = await fs.readFile(path.join(root, 'src/client.css'), 'utf8');
 const runtime = (await fs.readFile(path.join(root, 'src/client-runtime.js'), 'utf8')).replace('/* RENDER_CORE */', core).replace("'__QZ_CSS__'", JSON.stringify(css));
 const out = path.join(root, 'client.js');

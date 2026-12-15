@@ -1,4 +1,6 @@
 import { createHash } from 'node:crypto';
+import { types } from 'node:util';
+import { sourceRecordFor, schemaParseMatches, hasNativeOutlineParser, sourcePropertiesMatch } from './provenance.js';
 
 // preview 与线性重建思路参考 dsh-large-proj-perf（MIT）；版权见 THIRD-PARTY-NOTICES.txt。
 const SIGNATURES = {
@@ -21,17 +23,57 @@ function preview(content, limit) {
   if (normalized.length > limit - 1) return normalized.slice(0, limit - 1).trimEnd() + '…';
   return unread ? normalized + '…' : normalized;
 }
+
+// parser 的函数凭据不代表其所有可变内部都未被定制。只复制出厂 strict schema
+// 能产生的普通数据；Proxy、扩展字段、symbol、访问器及自定义原型交还原生 fold。
+function outlineDataFields(value, keys) {
+  if (!value || types.isProxy(value) || Object.getPrototypeOf(value) !== Object.prototype || Reflect.ownKeys(value).length !== keys.length) return null;
+  const fields = {};
+  for (const key of keys) {
+    const descriptor = Object.getOwnPropertyDescriptor(value, key);
+    if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable) return null;
+    fields[key] = descriptor.value;
+  }
+  return fields;
+}
+
+function isPlainOutlineState(state) {
+  try {
+    const root = outlineDataFields(state, ['turns', 'draft']);
+    if (!root || typeof root.draft !== 'string' || root.draft.length > 120) return false;
+    const turns = root.turns;
+    if (types.isProxy(turns) || !Array.isArray(turns) || Object.getPrototypeOf(turns) !== Array.prototype
+      || Reflect.ownKeys(turns).length !== turns.length + 1) return false;
+    let previous = -1;
+    for (let index = 0; index < turns.length; index++) {
+      const entry = Object.getOwnPropertyDescriptor(turns, String(index));
+      if (!entry || !Object.hasOwn(entry, 'value') || !entry.enumerable) return false;
+      const row = outlineDataFields(entry.value, ['turn', 'seq', 'prompt', 'response']);
+      if (!row || !Number.isSafeInteger(row.turn) || row.turn <= previous
+        || !Number.isSafeInteger(row.seq) || row.seq < 0
+        || typeof row.prompt !== 'string' || row.prompt.length > 50
+        || typeof row.response !== 'string' || row.response.length > 120) return false;
+      previous = row.turn;
+    }
+    return true;
+  } catch { return false; }
+}
+
 function privateFold(def) {
   let owned;
   return { ...def,
     init(...args) {
       const base = def.init(...args);
+      if (!isPlainOutlineState(base)) return base;
       owned = { turns: [...base.turns], draft: base.draft };
       return owned;
     },
     apply(state, event) {
       // restore 的 schema.parse 结果也单独复制，绝不原地修改传入的 checkpoint。
-      if (owned !== state) owned = { turns: [...state.turns], draft: state.draft };
+      if (owned !== state) {
+        if (!isPlainOutlineState(state)) return def.apply(state, event);
+        owned = { turns: [...state.turns], draft: state.draft };
+      }
       const turns = owned.turns; const last = turns.at(-1);
       switch (event.type) {
         case 'turn/start':
@@ -84,6 +126,7 @@ function probe(def) {
 
 export function installOutline(registry, { version, enabled, sourceDefinition }) {
   let active = false; let disposed = false; let reason = null;
+  let validateRegistration = () => false;
   let builds = 0; let restores = 0; let events = 0;
   const undo = [];
   try {
@@ -91,19 +134,41 @@ export function installOutline(registry, { version, enabled, sourceDefinition })
     const registration = registry?.registrations?.get('turnOutline');
     const def = registration?.def;
     if (!Object.getOwnPropertyDescriptor(registration, 'def')?.writable) throw new Error('目录登记不可写，已保留原生恢复');
-    const source = sourceDefinition ?? def;
-    const sourceInit = source?.init; const sourceApply = source?.apply;
-    if (digest(sourceInit) !== SOURCE.init || digest(sourceApply) !== SOURCE.apply) throw new Error('出厂目录定义已变化或被其他插件接管');
-    if (def?.stateVersion !== 2 || !probe(def)) throw new Error('回合目录等价探针未通过');
+    const provenance = sourceRecordFor(def);
+    const source = provenance?.input;
+    if (!provenance || !source || source !== sourceDefinition) throw new Error('目录登记没有可验证的 acquire 来源');
+    const sourceInit = provenance.init; const sourceApply = provenance.apply;
+    const registeredInit = provenance.registeredInit; const registeredApply = provenance.registeredApply;
+    const registeredSchema = provenance.registeredSchema;
+    const sourceSchema = provenance.stateSchema;
+    const sourceSchemaParse = provenance.stateSchemaParse;
+    const sourceStateVersion = provenance.stateVersion;
+    const registeredProperties = { init: registeredInit, apply: registeredApply, stateSchema: registeredSchema, stateVersion: provenance.registeredStateVersion };
+    if (!sourcePropertiesMatch(def, registeredProperties)) {
+      throw new Error('目录登记定义已变化，已保留原生恢复');
+    }
+    if (!sourcePropertiesMatch(def, { init: registeredInit, apply: registeredApply, stateSchema: sourceSchema, stateVersion: sourceStateVersion })) {
+      throw new Error('回合目录状态schema已变化，已保留原生恢复');
+    }
+    if (!sourcePropertiesMatch(source, provenance) || !hasNativeOutlineParser(sourceSchema) || !schemaParseMatches(sourceSchema, sourceSchemaParse)
+      || digest(sourceInit) !== SOURCE.init || digest(sourceApply) !== SOURCE.apply) throw new Error('出厂目录定义已变化或被其他插件接管');
+    if (!sourcePropertiesMatch(def, { init: registeredInit, apply: registeredApply, stateSchema: registeredSchema, stateVersion: 2 }) || !probe(def)) throw new Error('回合目录等价探针未通过');
     for (const key of Object.keys(SIGNATURES)) {
       if (typeof registry[key] !== 'function' || digest(registry[key]) !== SIGNATURES[key]) throw new Error('历史重建接口已变化或被其他插件接管');
     }
     const originalBuild = registry.buildCell;
     const originalRestore = registry.restore;
-    const ready = () => {
-      if (source.init !== sourceInit || source.apply !== sourceApply) { active = false; reason = '目录定义在运行中已变化，已回退原生'; }
-      return active && !disposed && enabled() && registration.def === def;
+    validateRegistration = () => {
+      if (sourceRecordFor(def) !== provenance) {
+        active = false; reason = '目录来源凭据已失效，已回退原生';
+      } else if (!sourcePropertiesMatch(source, provenance) || !hasNativeOutlineParser(sourceSchema) || !schemaParseMatches(sourceSchema, sourceSchemaParse)
+        || !sourcePropertiesMatch(def, registeredProperties)) { active = false; reason = '目录定义在运行中已变化，已回退原生'; }
+      if (registration.refs <= 0 || registry.registrations.get('turnOutline') !== registration || registration.def !== def) {
+        active = false; reason = '目录登记已释放或替换，已回退原生';
+      }
+      return active && !disposed;
     };
+    const ready = () => validateRegistration() && enabled();
     const wrappedBuild = function(current, header, inherited, source) {
       if (!ready() || current !== def) return originalBuild.apply(this, arguments);
       const result = originalBuild.call(this, privateFold(def), header, inherited, source);
@@ -114,7 +179,10 @@ export function installOutline(registry, { version, enabled, sourceDefinition })
       const temporary = privateFold(def);
       try { registration.def = temporary; }
       catch { active = false; reason = '目录登记已锁定，已回退原生恢复'; return originalRestore.apply(this, args); }
-      try { const result = originalRestore.apply(this, args); restores++; events += args[1].length; return result; }
+      try {
+        const result = originalRestore.apply(this, args);
+        restores++; events += args[1].length; return result;
+      }
       finally { if (registration.def === temporary) registration.def = def; }
     };
     for (const [key, replacement] of [['buildCell', wrappedBuild], ['restore', wrappedRestore]]) {
@@ -124,8 +192,16 @@ export function installOutline(registry, { version, enabled, sourceDefinition })
     }
     active = true;
   } catch (error) { reason = String(error.message); for (const fn of undo.splice(0).reverse()) fn(); }
-  return { status: () => ({ active: active && !disposed, enabled: Boolean(enabled()), reason, builds, restores, events }),
-    dispose() { disposed = true; for (const fn of undo.splice(0).reverse()) fn(); } };
+  return { status: () => {
+    if (active && !disposed) validateRegistration();
+    return { active: active && !disposed, enabled: Boolean(enabled()), reason, builds, restores, events };
+  },
+    dispose() {
+      disposed = true;
+      let failure;
+      for (const fn of undo.splice(0).reverse()) { try { fn(); } catch (error) { failure ??= error; } }
+      if (failure) throw failure;
+    } };
 }
 
 /** 只修改明确来自聊天 UI 的打开请求；旧页、其他工具和模型上下文不受影响。 */
@@ -136,6 +212,7 @@ export function clampOpening(request, cap) {
   const maxMessages = Math.min(cap, current);
   const window = request.turnWindow;
   if (window !== undefined && (!Number.isSafeInteger(window?.minMessages) || window.minMessages <= 0 || window.minMessages > current || !Number.isSafeInteger(window.minTurns) || window.minTurns <= 0)) return request;
+  if (maxMessages === current) return request;
   const turnWindow = window === undefined ? undefined : { ...window, minMessages: Math.min(window.minMessages, maxMessages) };
   return { ...request, maxMessages, ...(turnWindow === undefined ? {} : { turnWindow }) };
 }

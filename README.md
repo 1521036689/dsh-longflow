@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/cover.svg" alt="轻舟 Qingzhou · 让长对话轻一点" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/1521036689/dsh-qingzhou/releases/tag/v1.1.1">v1.1.1</a> ·
+  <a href="https://github.com/1521036689/dsh-qingzhou/releases/tag/v1.1.5">v1.1.5</a> ·
   <a href="https://github.com/topics/dsh-plugin">DSH 插件</a> ·
   <a href="LICENSE">MIT</a> ·
   <a href="CHANGELOG.md">更新记录</a>
@@ -13,22 +13,22 @@ Qingzhou is a community plugin for DeepSeek Harness: offscreen content sleeping,
 
 ## 适用版本
 
-已验收：**Windows 桌面版 DSH 0.2.2-rc.5**。包的兼容范围限定为该版本；其它版本、操作系统和 Web 部署尚未验收。内部接口变化或被锁定时，对应优化停用，面板显示原因。
+已适配 **Windows 桌面版 DSH 0.2.2-rc.5、0.3.0-rc.1 和 0.3.0-rc.2**。RC2 首屏加载与聊天插槽已用真实 RC2 服务集成验证；RC2 的回合目录状态由 sessionData 持有，历史加速依赖的旧式 registrations/buildCell/restore 接口已移除，因此轻舟在该版本保留原生目录实现并显示回退原因。未知版本、其它操作系统和 Web 部署尚未验收；内部接口变化或被锁定时，对应优化停用。
 
 ## 安装
 
 已安装同版本 CLI 的用户，先完全退出桌面端，再运行：
 
 ```powershell
-dsh plugin --profile desktop add "git+https://github.com/1521036689/dsh-qingzhou.git#v1.1.1"
+dsh plugin --profile desktop add "git+https://github.com/1521036689/dsh-qingzhou.git#v1.1.5"
 ```
 
-重启 DSH，进入 **设置 → 轻舟**。插件已包含构建好的 `client.js`，无安装脚本、构建授权或额外运行依赖。请使用与桌面端相同版本的 CLI；`desktop` profile 由桌面端使用，安装时需完全退出应用。
+重启 DSH，进入 **设置 → 轻舟**。插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。请使用已适配版本对应的 CLI；`desktop` profile 由桌面端使用，安装时需完全退出应用。
 
-也可从 [Releases](https://github.com/1521036689/dsh-qingzhou/releases) 下载 `dsh-qingzhou-1.1.1.tgz`，进入下载目录后安装：
+也可从 [Releases](https://github.com/1521036689/dsh-qingzhou/releases) 下载 `dsh-qingzhou-1.1.5.tgz`，进入下载目录后安装：
 
 ```powershell
-dsh plugin --profile desktop add ./dsh-qingzhou-1.1.1.tgz
+dsh plugin --profile desktop add ./dsh-qingzhou-1.1.5.tgz
 ```
 
 卸载同样先退出 DSH，再运行 `dsh plugin --profile desktop remove dsh-qingzhou`。设置和已经创建的快照继续保留。
@@ -39,9 +39,10 @@ dsh plugin --profile desktop add ./dsh-qingzhou-1.1.1.tgz
 |---|---|
 | 轻量呈现 | 已结束消息离开预加载范围后卸载富内容，保留高度占位；滚回时恢复。开放回合、未知状态、焦点和选区受到保护。 |
 | 完整呈现 | 按 Ctrl+F、跨屏选择，或点击面板按钮，恢复全部已加载消息。完成后可手动恢复轻量呈现。 |
+| 回答结束后收起工作步骤 | 结束后收起中间回复、工具与思考，仅显示最终答复；保留输入、错误和耗时。结束或最终答复边界不明确时保留部分内容，可手动展开或搜索恢复。 |
 | 首屏消息预算 | 24 / 50 / 原生三档，默认 24；下次打开或重连生效。按原生消息事件计数，向上翻页仍可读取更早历史。 |
 | 滚动预加载 | 节省内存 / 均衡 / 滚动优先，分别为 350 / 900 / 1600px；默认均衡，修改后即时应用。 |
-| 历史目录加速 | 仅优化同步冷重建中的重复数组复制。实时事件继续使用宿主逻辑；面板显示命中次数和停用原因。 |
+| 历史目录加速 | 在已验证的 RC5 投影接口中优化同步冷重建；RC1/RC2 接口不同，自动保留原生实现。实时事件继续使用宿主逻辑。 |
 | 按需诊断 | 手动采样 8 秒，查看长任务、阻塞合计和最长帧间隔；复制诊断仅含白名单统计。 |
 | 扫描用量 | 按需统计会话、附件、插件数据、缓存及新快照；只读、有界、不跟随链接，明确报告缺失或未完成。 |
 | 自定义新快照目录 | 输入绝对路径后保存；自动创建目录并真实验证可写。只影响未来新快照，旧快照留在原位。 |
@@ -77,12 +78,14 @@ npm run build
 npm run pack:check
 ```
 
-默认测试运行可独立验证的行为，明确跳过 4 项依赖真实宿主的集成测试。运行完整测试时，把 `DSH_TEST_ROOT` 设为 DSH 的运行包目录：该目录应含 `node_modules/@deepseek-ai/dsh-session-projection` 等 0.2.2-rc.5 模块，然后运行 `npm test`。指定目录错误会导致测试失败。
+默认测试运行可独立验证的行为，并将真实宿主集成用例标记为跳过。RC5 专项测试使用 `DSH_TEST_ROOT` 指向含 `0.2.2-rc.5` 模块的运行包目录；RC2 首屏集成测试使用 `DSH_RC2_TEST_ROOT` 指向含 `0.3.0-rc.2` 模块的 CLI 包目录，然后运行 `npm test`。版本不匹配时会跳过对应版本的真实宿主用例。
 
 ```powershell
 $env:DSH_TEST_ROOT = 'X:/path/to/dsh'
+$env:DSH_RC2_TEST_ROOT = 'X:/path/to/rc2/node_modules/@deepseek-ai/dsh'
 npm test
 Remove-Item Env:DSH_TEST_ROOT
+Remove-Item Env:DSH_RC2_TEST_ROOT
 ```
 
 1.1.1 的桌面验收覆盖目录保存、中文路径、恢复默认、设置持久化、开关、滚回、查找/选区和窄屏。路由另经真实 Node 文件系统测试；**未发起新的模型轮次，尚未在线验收该轮次中的快照创建**。自动测试不能替代这项在线验收。

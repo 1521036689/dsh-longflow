@@ -2,6 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateSettings, allowWrite } from '../host.js';
 
+test('异常回合手动折叠只接受布尔开关', () => {
+  assert.deepEqual(validateSettings({ manualFold: false }), { manualFold: false });
+  assert.deepEqual(validateSettings({ manualFold: true }), { manualFold: true });
+  assert.throws(() => validateSettings({ manualFold: 'true' }), /设置/);
+});
+
 test('设置只接受公开布尔开关', () => {
   assert.deepEqual(validateSettings({ enabled: false }), { enabled: false });
   assert.throws(() => validateSettings({ target: 'C:/Windows' }), /设置/);

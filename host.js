@@ -5,12 +5,14 @@ import { syncBuiltinESMExports, createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { scanDirectory, installSnapshotRouter } from './src/core.js';
 import { installOutline, installOpening, realService } from './src/performance.js';
+import { observeOutlineRegistrations, prepareNativeOutlineParser } from './src/provenance.js';
+import { createSnapshotManager } from './src/snapshots.js';
 
 export const name = 'dsh-qingzhou';
 export const inject = ['webServer'];
-export const VERSION = '1.1.1';
+export const VERSION = '1.1.5';
 const BASE = '/plugins/dsh-qingzhou';
-const defaults = { enabled: true, snapshotEnabled: true, snapshotDirectory: '', fastOutline: true, initialMessages: 24, overscan: 900 };
+const defaults = { enabled: true, manualFold: true, snapshotEnabled: true, snapshotDirectory: '', fastOutline: true, initialMessages: 24, overscan: 900 };
 
 function snapshotDirectory(value) {
   if (typeof value !== 'string' || value.length > 1024 || /[\x00-\x1f\x7f]/.test(value)) throw new Error('快照目录格式无效，请输入完整的绝对路径');
@@ -101,6 +103,23 @@ async function prepareSnapshotDirectory(target) {
 }
 
 export const apply = async (ctx, config = {}) => {
+  if (config.outlineProvenancePrelude === true) {
+    try {
+      const hostRequire = createRequire(path.resolve(process.argv[1]));
+      const outlinePackageJson = hostRequire.resolve('@deepseek-ai/dsh-session-turn-outline/package.json');
+      const module = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-turn-outline')));
+      let definition;
+      await module.apply({ sessionProjections: { register(value) { definition = value; } } });
+      await prepareNativeOutlineParser(definition, outlinePackageJson);
+    } catch { /* 来源未知时保留原生目录重建，仍提供加载顺序服务。 */ }
+    const registry = realService(ctx, 'sessionProjections');
+    const observer = observeOutlineRegistrations(registry);
+    const release = ctx.provide('qingzhouOutlineProvenance', Object.freeze({ ready: true }));
+    return async () => {
+      await release();
+      observer.dispose();
+    };
+  }
   const home = config.home ?? path.join(os.homedir(), '.dsh');
   const stateFile = path.join(home, 'qingzhou/settings.json');
   const drive = path.parse(fileURLToPath(import.meta.url)).root;
@@ -118,6 +137,7 @@ export const apply = async (ctx, config = {}) => {
   let scanning = false;
   let saving = false;
   let disposed = false;
+  let pendingSave; let disposal;
   const controller = new AbortController();
   let hostVersion = null;
   let sourceDefinition;
@@ -127,19 +147,31 @@ export const apply = async (ctx, config = {}) => {
     const module = await import(pathToFileURL(hostRequire.resolve('@deepseek-ai/dsh-session-turn-outline')));
     await module.apply({ sessionProjections: { register(def) { sourceDefinition = def; } } });
   } catch {}
-  let outline; let opening; let attachedRegistry; let attachedDefinition; let attachedWeb;
+  let outline; let opening; let outlineError; let openingError;
+  let attachedRegistry; let attachedDefinition; let attachedWeb;
   const attachPerformance = () => {
     if (disposed) return;
     const registry = realService(ctx, 'sessionProjections');
-    const definition = registry?.registrations?.get('turnOutline')?.def;
+    const outlineSupported = hostVersion === '0.2.2-rc.5';
+    if (hostVersion && !outlineSupported) outlineError = '当前宿主版本的目录接口尚未适配，沿用原生';
+    const definition = outlineSupported ? registry?.registrations?.get('turnOutline')?.def : undefined;
     if (registry && definition && (registry !== attachedRegistry || definition !== attachedDefinition)) {
-      outline?.dispose();
-      outline = installOutline(registry, { version: hostVersion, enabled: () => settings.fastOutline, sourceDefinition });
+      const previous = outline; outline = undefined; outlineError = null;
       attachedRegistry = registry; attachedDefinition = definition;
+      try {
+        previous?.dispose();
+        outline = installOutline(registry, { version: hostVersion, enabled: () => settings.fastOutline, sourceDefinition });
+      } catch (error) { outlineError = '旧接口无法完全还原，已保留新服务原生行为：' + String(error.message); }
     }
     const web = realService(ctx, 'sessionController')?.webController;
-    if (hostVersion === '0.2.2-rc.5' && web && web !== attachedWeb && typeof web.follow === 'function') {
-      opening?.dispose(); opening = installOpening(web, { cap: () => settings.initialMessages }); attachedWeb = web;
+    const openingSupported = ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2'].includes(hostVersion);
+    if (!openingSupported) openingError = '当前宿主版本尚未核验首屏接口，沿用原生';
+    if (openingSupported && web && web !== attachedWeb && typeof web.follow === 'function') {
+      const previous = opening; opening = undefined; openingError = null; attachedWeb = web;
+      try {
+        previous?.dispose();
+        opening = installOpening(web, { cap: () => settings.initialMessages });
+      } catch (error) { openingError = '旧接口无法完全还原，已保留新服务原生行为：' + String(error.message); }
     }
   };
   const stopService = ctx.on?.('internal/service', service => {
@@ -158,11 +190,14 @@ export const apply = async (ctx, config = {}) => {
     try { await prepareSnapshotDirectory(target); configureRouter(); }
     catch (error) { routerError = String(error.message); }
   }
+  const history = createSnapshotManager({
+    roots: () => [target, defaultTarget, os.tmpdir()], activePaths: () => router?.createdPaths() ?? new Set(),
+  });
   const state = () => { attachPerformance(); return ({
     version: VERSION, settings, settingsError,
-    performance: { hostVersion, outline: outline?.status() ?? { active: false, reason: '等待回合目录服务' },
-      opening: opening?.status() ?? { active: false, reason: '等待聊天打开服务' } },
-    snapshots: { active: false, target, defaultTarget, routed: 0, errors: 0, ...router?.status(), error: routerError },
+    performance: { hostVersion, outline: outline?.status() ?? { active: false, reason: outlineError || '等待回合目录服务' },
+      opening: opening?.status() ?? { active: false, reason: openingError || '等待聊天打开服务' } },
+    snapshots: { active: false, target, defaultTarget, routed: 0, errors: 0, ...router?.status(), error: routerError, cleanup: history.status() },
     scan, scanning,
   }); };
   const scanStorage = async () => {
@@ -179,18 +214,46 @@ export const apply = async (ctx, config = {}) => {
         ['snapshots', '新工作区快照', target],
       ];
       const categories = [];
-      for (const [id, label, root] of roots) {
+      for (const [index, [id, label, root]] of roots.entries()) {
         if (controller.signal.aborted || revision !== scanRevision) break;
-        categories.push({ id, label, path: root, ...await scanDirectory(root, { signal: controller.signal }) });
+        // 更具体的根独立统计；同根时后列的快照分类优先，分类求和保持互斥。
+        const exclusions = roots.filter(([, , other], otherIndex) => {
+          const relative = path.relative(root, other);
+          return relative === '' ? otherIndex > index
+            : relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+        });
+        const includedIn = exclusions.find(([, , other]) => path.relative(root, other) === '')?.[1];
+        categories.push({ id, label, path: root, ...(includedIn ? { includedIn } : {}),
+          ...await scanDirectory(root, { signal: controller.signal, excludeRoots: exclusions.map(([, , other]) => other) }) });
       }
       const finishedAt = Date.now();
       if (!disposed && revision === scanRevision) scan = { categories, startedAt, finishedAt, durationMs: finishedAt - startedAt };
     } finally { scanning = false; }
   };
   const routes = [];
-  const mount = (suffix, handler) => routes.push(ctx.webServer.register({ kind: 'exact', path: BASE + suffix, handler: async (req, res) => {
-    try { await handler(req, res); } catch (error) { send(res, 400, { error: String(error.message) }); }
-  } }));
+  const dispose = () => {
+    if (disposed) return disposal;
+    disposed = true; controller.abort();
+    const historyDisposal = history.dispose();
+    const cleanups = [() => router?.dispose(), () => outline?.dispose(), () => opening?.dispose(),
+      stopService, stopReady, ...routes.splice(0).reverse()];
+    let failure;
+    for (const cleanup of cleanups) { try { if (typeof cleanup === 'function') cleanup(); } catch (error) { failure ??= error; } }
+    router = undefined;
+    const finish = () => { if (failure) throw failure; };
+    // rename 一旦提交给文件系统就无法撤销；等旧写入结束再让宿主启动下一实例。
+    return disposal = Promise.allSettled([historyDisposal, pendingSave]).then(finish);
+  };
+  const mount = (suffix, handler) => {
+    try {
+      routes.push(ctx.webServer.register({ kind: 'exact', path: BASE + suffix, handler: async (req, res) => {
+        try { await handler(req, res); } catch (error) { send(res, 400, { error: String(error.message) }); }
+      } }));
+    } catch (error) {
+      try { dispose(); } catch {}
+      throw error;
+    }
+  };
   mount('/panel', (req, res) => {
     if (req.method !== 'GET') return send(res, 405, { error: '仅接受 GET' });
     send(res, 200, state());
@@ -200,6 +263,17 @@ export const apply = async (ctx, config = {}) => {
     if (!allowWrite(req)) return send(res, 403, { error: '请求来源无效' });
     if (scan && Date.now() - scan.finishedAt < 5000) return send(res, 200, state());
     void scanStorage().catch(error => { settingsError = String(error.message); });
+    send(res, 202, state());
+  });
+  mount('/snapshots', async (req, res) => {
+    if (req.method !== 'GET') return send(res, 405, { error: '仅接受 GET' });
+    send(res, 200, await history.preview());
+  });
+  mount('/snapshots/cleanup', async (req, res) => {
+    if (req.method !== 'POST') return send(res, 405, { error: '仅接受 POST' });
+    if (!allowWrite(req)) return send(res, 403, { error: '请求来源无效' });
+    history.startCleanup(await readBody(req));
+    scan = null; scanRevision++;
     send(res, 202, state());
   });
   mount('/settings', async (req, res) => {
@@ -215,21 +289,16 @@ export const apply = async (ctx, config = {}) => {
       if (nextTarget !== target || (next.snapshotEnabled && !router)) await prepareSnapshotDirectory(nextTarget);
       if (disposed) throw new Error('轻舟已卸载，请重新打开设置');
       if (next.snapshotEnabled && !router) candidate = installSnapshotRouter({ fs, tempRoot: os.tmpdir(), target: nextTarget, sync: syncBuiltinESMExports, paused: true });
-      await saveSettings(stateFile, next, controller.signal);
+      pendingSave = saveSettings(stateFile, next, controller.signal);
+      await pendingSave;
       if (disposed) throw new Error('轻舟已卸载，请重新打开设置');
       if (nextTarget !== target) { target = nextTarget; scan = null; scanRevision++; }
       settings = next; settingsError = null;
       if (candidate) { candidate.activate(); router = candidate; candidate = undefined; }
       configureRouter();
       send(res, 200, state());
-    } finally { candidate?.dispose(); saving = false; }
+    } finally { candidate?.dispose(); pendingSave = undefined; saving = false; }
   });
   ctx.logger?.info?.('轻舟 host 就绪：容量面板已挂载，快照路由=' + Boolean(router));
-  return () => {
-    disposed = true; controller.abort(); router?.dispose(); router = undefined;
-    outline?.dispose(); opening?.dispose();
-    if (typeof stopService === 'function') stopService();
-    if (typeof stopReady === 'function') stopReady();
-    for (const dispose of routes.splice(0).reverse()) dispose?.();
-  };
+  return dispose;
 };

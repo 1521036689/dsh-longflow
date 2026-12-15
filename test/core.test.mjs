@@ -99,3 +99,107 @@ test('冻结接口回退并保留原生；开放回合与未知节点都不卸�
   assert.equal(isLiveNode(undefined), true);
   assert.equal(isLiveNode({ location: { kind: 'turn', turn: { status: 'closed' } } }), false);
 });
+
+test('聊天插槽卸载或重载后释放旧包装，统计只保留仍在注册的成员', () => {
+  const native = () => 'native';
+  const first = { component: native }; const second = { component: native };
+  let entries = [first];
+  const adapter = wrapEntries({ entries: () => entries }, 'conversation.chat.node', component => () => 'light:' + component());
+  try {
+    entries = [second]; adapter.refresh();
+    assert.equal(first.component, native, '已卸载的插槽不应继续持有轻舟包装');
+    assert.equal(second.component(), 'light:native');
+    assert.equal(adapter.status().wrapped, 1, '重载次数不能累加为仍挂载的消息适配数');
+    entries = []; adapter.refresh();
+    assert.equal(second.component, native);
+    assert.equal(adapter.status().wrapped, 0);
+    entries = [first]; adapter.refresh();
+    assert.equal(first.component(), 'light:native', '同一原生entry重新注册后仍可正常适配');
+    assert.equal(adapter.status().wrapped, 1);
+  } finally { adapter.dispose(); }
+  assert.equal(first.component, native);
+});
+
+test('卸载插槽的后来者改动保留，冻结的旧插槽仍报告恢复失败', () => {
+  const native = () => 'native'; const later = () => 'later';
+  const entry = { component: native }; let entries = [entry];
+  const adapter = wrapEntries({ entries: () => entries }, 'conversation.chat.node', component => () => component());
+  try {
+    entry.component = later; entries = []; adapter.refresh();
+    assert.equal(entry.component, later, '卸载时不能覆盖其它插件接管的组件');
+    assert.equal(adapter.status().wrapped, 0);
+    entries = [entry]; adapter.refresh();
+    Object.defineProperty(entry, 'component', { writable: false });
+    entries = []; adapter.refresh();
+    assert.equal(adapter.status().compatible, false);
+    assert.match(adapter.status().reason, /无法还原/);
+    Object.defineProperty(entry, 'component', { writable: true });
+    adapter.refresh();
+    assert.equal(entry.component, later);
+    assert.equal(adapter.status().wrapped, 0);
+    assert.equal(adapter.status().compatible, true);
+  } finally { adapter.dispose(); }
+});
+
+test('临时不兼容插槽移除后重新适配，面板状态同步恢复且卸载还原', () => {
+  const original = () => 'native';
+  const entry = { component: original };
+  let entries = [entry, Object.freeze({ component: () => 'locked' })];
+  const adapter = wrapEntries({ entries: () => entries }, 'conversation.chat.node', component => () => 'light:' + component());
+  assert.equal(adapter.status().compatible, false);
+  assert.equal(entry.component(), 'native', '首次失败应还原已包装的成员');
+  entries = [entry]; adapter.refresh();
+  assert.equal(entry.component(), 'light:native');
+  assert.equal(adapter.status().compatible, true, '接口恢复后不能继续报告不兼容');
+  assert.equal(adapter.status().reason, null);
+  adapter.dispose();
+  assert.equal(entry.component, original);
+});
+
+test('渲染适配卸载后，迟到的刷新不会重新包装聊天组件', () => {
+  const original = () => 'native';
+  const entry = { component: original };
+  const adapter = wrapEntries({ entries: () => [entry] }, 'conversation.chat.node', component => () => component());
+  assert.notEqual(entry.component, original);
+  adapter.dispose(); adapter.refresh();
+  assert.equal(entry.component, original, '卸载后的旧回调不能重新挂载适配');
+  assert.equal(adapter.status().wrapped, 0);
+});
+
+test('部分插槽在运行中被冻结，回退和卸载仍恢复其它可写插槽', () => {
+  for (const action of ['refresh', 'dispose']) {
+    const native = () => 'native';
+    const locked = { component: native }; const writable = { component: native };
+    const entries = [locked, writable];
+    const adapter = wrapEntries({ entries: () => entries }, 'conversation.chat.node', component => () => component());
+    Object.freeze(locked);
+    if (action === 'refresh') entries.push(Object.freeze({ component: native }));
+    assert.doesNotThrow(() => adapter[action](), action + '不能因一个冻结成员中断全部恢复');
+    assert.equal(writable.component, native, '仍可恢复的成员必须恢复');
+    assert.equal(adapter.status().compatible, false);
+    assert.match(adapter.status().reason, /无法还原/);
+    assert.doesNotThrow(() => adapter.dispose());
+  }
+});
+
+test('刷新成功不能抹掉尚未恢复的插槽告警，恢复后才清除', () => {
+  const native = () => 'native';
+  const entry = { component: native };
+  const entries = [entry];
+  const adapter = wrapEntries({ entries: () => entries }, 'conversation.chat.node', component => () => component());
+  Object.defineProperty(entry, 'component', { writable: false });
+  entries.push(Object.freeze({ component: native }));
+  adapter.refresh();
+  assert.equal(adapter.status().compatible, false);
+  assert.match(adapter.status().reason, /无法还原/);
+  entries.pop(); adapter.refresh();
+  assert.equal(adapter.status().compatible, false, '还有未还原成员时必须保留告警');
+  assert.match(adapter.status().reason, /无法还原/);
+  Object.defineProperty(entry, 'component', { writable: true });
+  adapter.refresh();
+  assert.equal(adapter.status().compatible, true);
+  assert.equal(adapter.status().reason, null);
+  assert.equal(adapter.status().wrapped, 1);
+  adapter.dispose();
+  assert.equal(entry.component, native);
+});
