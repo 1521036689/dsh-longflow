@@ -3,12 +3,13 @@ import path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { canonicalPath, isLinkedDirectory } from './core.js';
 
 const execute = promisify(execFile);
 const DAY = 86400000;
 const PREFIX = /^dsh-workspace-changes-[A-Za-z0-9]{6}$/;
 const protectedName = name => /^(?:backup|backups|rollback|archive)(?:[._ -]|$)|.(?:bak|backup)$/i.test(name);
-const canonical = value => process.platform === 'win32' ? path.resolve(value).toLowerCase() : path.resolve(value);
+const canonical = canonicalPath;
 
 /** 只输出进程身份和启动时刻，不读取或暴露命令行内容。无法确认时不放行清理。 */
 export async function snapshotProcessBoundary({ executeProcess = execute } = {}) {
@@ -27,8 +28,7 @@ async function realRoot(root) {
   const resolved = path.resolve(root);
   if (resolved.split(/[\\/]/).some(protectedName)) throw new Error('备份或归档目录受保护');
   const stat = await fs.lstat(resolved);
-  if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('目录链接或非目录受保护');
-  if (canonical(await fs.realpath(resolved)) !== canonical(resolved)) throw new Error('目录包含链接，保留原位');
+  if (!stat.isDirectory() || await isLinkedDirectory(resolved, stat)) throw new Error('目录链接或非目录受保护');
   return resolved;
 }
 
@@ -43,7 +43,7 @@ async function inspect(directory, deadline, signal) {
     if (current === directory) createdAt = stat.birthtimeMs > 0 ? stat.birthtimeMs : null;
     modifiedAt = Math.max(modifiedAt, stat.mtimeMs);
     entries.push([path.relative(directory, current), stat.dev, stat.ino, stat.mode, stat.size, stat.mtimeMs, stat.ctimeMs, stat.birthtimeMs]);
-    if (stat.isSymbolicLink() || stat.isDirectory() && canonical(await fs.realpath(current)) !== canonical(current)) {
+    if (await isLinkedDirectory(current, stat)) {
       reason ??= '包含目录或文件链接，保留原位'; continue;
     }
     if (protectedName(path.basename(current))) reason ??= '包含备份或归档，保留原位';

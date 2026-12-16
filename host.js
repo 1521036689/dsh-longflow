@@ -3,7 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { syncBuiltinESMExports, createRequire } from 'node:module';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { scanDirectory, installSnapshotRouter } from './src/core.js';
+import { canonicalPath, scanDirectory, installSnapshotRouter } from './src/core.js';
 import { installOutline, installOpening, realService } from './src/performance.js';
 import { observeOutlineRegistrations, prepareNativeOutlineParser } from './src/provenance.js';
 import { createSnapshotManager } from './src/snapshots.js';
@@ -218,11 +218,11 @@ export const apply = async (ctx, config = {}) => {
         if (controller.signal.aborted || revision !== scanRevision) break;
         // 更具体的根独立统计；同根时后列的快照分类优先，分类求和保持互斥。
         const exclusions = roots.filter(([, , other], otherIndex) => {
-          const relative = path.relative(root, other);
+          const relative = path.relative(canonicalPath(root), canonicalPath(other));
           return relative === '' ? otherIndex > index
             : relative !== '..' && !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
         });
-        const includedIn = exclusions.find(([, , other]) => path.relative(root, other) === '')?.[1];
+        const includedIn = exclusions.find(([, , other]) => path.relative(canonicalPath(root), canonicalPath(other)) === '')?.[1];
         categories.push({ id, label, path: root, ...(includedIn ? { includedIn } : {}),
           ...await scanDirectory(root, { signal: controller.signal, excludeRoots: exclusions.map(([, , other]) => other) }) });
       }

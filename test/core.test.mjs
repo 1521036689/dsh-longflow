@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { scanDirectory, installSnapshotRouter, wrapEntries, isLiveNode } from '../src/core.js';
+import { canonicalPath, scanDirectory, installSnapshotRouter, wrapEntries, isLiveNode } from '../src/core.js';
 
 test('容量扫描保留文件并报告缺失目录', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qingzhou-test-'));
@@ -28,6 +28,15 @@ test('扫描跳过链接并在限制处报告未完成', async () => {
     const result = await scanDirectory(root);
     assert.equal(result.bytes, 5);
     assert.equal(result.skippedLinks, 1);
+    const alias = path.join(root, 'parent-alias');
+    await fs.symlink(root, alias, process.platform === 'win32' ? 'junction' : 'dir');
+    const throughAlias = await scanDirectory(path.join(alias, 'real'));
+    assert.equal(throughAlias.bytes, 5, '父目录 junction 是路径别名，不应误判成当前目录链接');
+    assert.equal(throughAlias.skippedLinks, 0);
+    if (process.platform === 'win32') {
+      assert.equal(canonicalPath('\\\\?\\D:\\data'), canonicalPath('D:\\data'));
+      assert.equal(canonicalPath('\\\\?\\UNC\\server\\share'), canonicalPath('\\\\server\\share'));
+    }
     assert.equal((await scanDirectory(root, { maxEntries: 1 })).truncated, true);
   } finally { await fs.rm(root, { recursive: true, force: true }); }
 });
