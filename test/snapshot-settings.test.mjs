@@ -16,7 +16,7 @@ async function fixture(run) {
   const start = async () => {
     dispose = await apply({ webServer: { register({ path: route, handler }) { handlers.set(route, handler); return () => handlers.delete(route); } } }, { home, snapshotRoot: target });
   };
-  const stop = () => { dispose?.(); dispose = undefined; };
+  const stop = () => { const pending = dispose?.(); dispose = undefined; return pending; };
   const send = async (route, body, chunks) => {
     const req = Readable.from(chunks ?? (body === undefined ? [] : [JSON.stringify(body)]));
     req.method = body === undefined ? 'GET' : 'POST';
@@ -172,6 +172,37 @@ test('临时设置文件写入期间卸载，在原子提交前中止保存', as
   } finally { release(); await pending; fs.writeFile = writeFile; }
 }));
 
+test('原子替换进行中卸载等待保存收尾，新实例保存不被旧请求覆盖', async () => fixture(async ({ file, send, stop, start }) => {
+  await send('/settings', { snapshotEnabled: false, overscan: 350 });
+  const rename = fs.rename;
+  let release; let entered; let pending; let stopping;
+  const gate = new Promise(resolve => { release = resolve; });
+  const waiting = new Promise(resolve => { entered = resolve; });
+  try {
+    fs.rename = async (...args) => {
+      if (args[1] === file) { entered(); await gate; }
+      return rename(...args);
+    };
+    pending = send('/settings', { manualFold: false });
+    await waiting;
+    let stopped = false;
+    stopping = Promise.resolve(stop()).then(() => { stopped = true; });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(stopped, false, '卸载完成前必须等无法取消的原子替换收尾');
+    release();
+    await stopping;
+    assert.equal((await pending).status, 400, '已卸载的请求不能声称当前实例保存成功');
+    assert.equal((await fs.readdir(path.dirname(file))).some(name => name.endsWith('.new')), false);
+    await start();
+    assert.equal((await send('/panel')).result.settings.manualFold, false, '新实例按已完成的磁盘提交回读');
+    assert.equal((await send('/settings', { manualFold: true, fastOutline: false })).status, 200);
+    const saved = JSON.parse(await fs.readFile(file, 'utf8'));
+    assert.equal(saved.manualFold, true);
+    assert.equal(saved.fastOutline, false);
+    assert.equal(saved.overscan, 350);
+  } finally { release(); await pending; await stopping; fs.rename = rename; }
+}));
+
 test('快照接口锁定时拒绝启用，不提交磁盘或内存设置', async () => fixture(async ({ root, file, send }) => {
   await send('/settings', { snapshotEnabled: false });
   const saved = await fs.readFile(file, 'utf8');
@@ -209,3 +240,47 @@ test('路由准备期透传原位置，保存失败卸载候选包装不提前�
     assert.equal(await fs.readFile(file, 'utf8'), saved);
   } finally { release(); await pending; fs.writeFile = originalWrite; }
 }));
+
+test('快照目录重叠时每个文件只归入一个容量分类，目录不被修改', async t => {
+  const cases = ['same-root', 'snapshot-child', 'snapshot-parent', 'near-prefix'];
+  if (process.platform === 'win32') cases.push('same-root-case');
+  for (const kind of cases) await t.test(kind, async () => fixture(async ({ home, file, send }) => {
+    const sessions = path.join(home, 'sessions');
+    const attachments = path.join(home, 'attachments');
+    const nested = path.join(attachments, 'snaps');
+    await fs.mkdir(sessions, { recursive: true });
+    await fs.mkdir(nested, { recursive: true });
+    const originalFiles = [[path.join(sessions, 'history'), 100], [path.join(attachments, 'image'), 200], [path.join(nested, 'snapshot'), 50]];
+    for (const [name, bytes] of originalFiles) await fs.writeFile(name, Buffer.alloc(bytes, 7));
+    const target = kind === 'snapshot-child' ? nested : kind === 'snapshot-parent' ? home
+      : kind === 'near-prefix' ? attachments + '-copy' : kind === 'same-root-case' ? attachments.toUpperCase() : attachments;
+    if (kind === 'near-prefix') { await fs.mkdir(target); await fs.writeFile(path.join(target, 'snapshot'), Buffer.alloc(30, 8)); }
+    const saved = await send('/settings', { snapshotDirectory: target, overscan: 350 });
+    assert.equal(saved.status, 200, saved.result.error);
+    await send('/scan', {});
+    let panel;
+    for (let i = 0; i < 200; i++) {
+      panel = (await send('/panel')).result;
+      if (!panel.scanning) break;
+      await new Promise(resolve => setTimeout(resolve, 5));
+    }
+    assert.equal(panel.scanning, false, '隔离扫描必须结束');
+    const expected = 350 + (kind === 'snapshot-parent' ? (await fs.stat(file)).size : kind === 'near-prefix' ? 30 : 0);
+    assert.equal(panel.scan.categories.reduce((sum, row) => sum + row.bytes, 0), expected, '分类求和不能重复计算重叠文件');
+    const byId = Object.fromEntries(panel.scan.categories.map(row => [row.id, row]));
+    if (kind === 'same-root' || kind === 'same-root-case') {
+      assert.equal(byId.attachments.bytes, 0);
+      assert.equal(byId.attachments.includedIn, '新工作区快照', '同根分类说明已计入其它分类，不能伪装成空目录');
+      assert.equal(byId.snapshots.bytes, 250);
+    } else if (kind === 'snapshot-child') {
+      assert.equal(byId.attachments.bytes, 200); assert.equal(byId.snapshots.bytes, 50);
+      assert.equal(byId.attachments.excludedDirectories, 1);
+    } else if (kind === 'snapshot-parent') {
+      assert.equal(byId.sessions.bytes, 100); assert.equal(byId.attachments.bytes, 250);
+      assert.equal(byId.snapshots.bytes, (await fs.stat(file)).size);
+    } else { assert.equal(byId.attachments.bytes, 250); assert.equal(byId.snapshots.bytes, 30); }
+    assert.equal(panel.settings.overscan, 350);
+    for (const [name, bytes] of originalFiles) assert.deepEqual(await fs.readFile(name), Buffer.alloc(bytes, 7));
+    assert.ok(panel.scan.categories.every(row => !row.truncated && !row.errors));
+  }));
+});

@@ -1,6 +1,6 @@
 {
   "name": "dsh-qingzhou",
-  "version": "1.1.1",
+  "version": "1.1.5",
   "description": "轻舟：让 DSH 长对话轻一点。按需呈现、历史目录加速、首屏预算与自定义快照目录。",
   "type": "module",
   "license": "MIT",
@@ -11,7 +11,7 @@
   "repository": {"type": "git", "url": "git+https://github.com/1521036689/dsh-qingzhou.git"},
   "bugs": {"url": "https://github.com/1521036689/dsh-qingzhou/issues"},
   "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "cordis", "performance", "snapshots", "qingzhou"],
-  "engines": {"node": ">=22.15.0", "dsh": "0.2.2-rc.5"},
+  "engines": {"node": ">=22.15.0", "dsh": "0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2"},
   "exports": {
     ".": "./host.js",
     "./client": "./client.js",
@@ -21,7 +21,7 @@
   "files": ["host.js", "client.js", "src/", "assets/", "cordis.patch.yml", "icon.svg", "README.md", "CHANGELOG.md", "LICENSE", "THIRD-PARTY-NOTICES.txt"],
   "scripts": {
     "build": "node build.mjs",
-    "check": "node --check host.js && node --check client.js && node --check src/core.js && node --check src/performance.js && node build.mjs --check",
+    "check": "node --check host.js && node --check client.js && node --check src/core.js && node --check src/performance.js && node --check src/provenance.js && node --check src/snapshots.js && node --check install.mjs && node build.mjs --check",
     "test": "node --test test/*.test.mjs",
     "pack:check": "npm pack --dry-run"
   },

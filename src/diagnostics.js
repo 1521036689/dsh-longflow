@@ -36,7 +36,7 @@ export function diagnosticReport(data, metrics, sample) {
   const pick = (value, keys) => Object.fromEntries(keys.filter(key => ['number', 'boolean'].includes(typeof value?.[key]) && (typeof value[key] !== 'number' || Number.isFinite(value[key]))).map(key => [key, value[key]]));
   return {
     plugin: 'dsh-qingzhou', version: data?.version, createdAt: new Date().toISOString(),
-    settings: pick(data?.settings, ['enabled', 'snapshotEnabled', 'fastOutline', 'initialMessages', 'overscan']),
+    settings: pick(data?.settings, ['enabled', 'manualFold', 'snapshotEnabled', 'fastOutline', 'initialMessages', 'overscan']),
     rendering: pick(metrics, ['total', 'sleeping']),
     outline: pick(data?.performance?.outline, ['active', 'enabled', 'builds', 'restores', 'events']),
     opening: pick(data?.performance?.opening, ['active', 'openings', 'limited']),

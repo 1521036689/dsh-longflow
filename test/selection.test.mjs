@@ -26,7 +26,7 @@ test('跨消息选区的中间消息离屏后仍保留，普通消息可以休�
     vm.runInNewContext(source, {
       window: { __DSH_BOOT__: { release: { version: '0.2.2-rc.5' } },
         __ModuleLoader__: { load: value => { definition = value; } }, getSelection: () => selection },
-      document, console: { info() {}, warn() {} },
+      document, AbortController, setTimeout, clearTimeout, console: { info() {}, warn() {} },
       fetch: async () => ({ ok: true, json: async () => ({ settings: { enabled: true } }) }),
       IntersectionObserver: class { constructor(callback) { intersect = callback; } observe() {} unobserve() {} disconnect() {} },
       ResizeObserver: class { observe() {} disconnect() {} },
@@ -58,7 +58,7 @@ test('先休眠的消息被跨屏选中时主动恢复，复制前也有同步�
       addEventListener: (name, callback) => events.set(name, callback), removeEventListener: name => events.delete(name) };
     vm.runInNewContext(source, {
       window: { __DSH_BOOT__: { release: { version: '0.2.2-rc.5' } }, __ModuleLoader__: { load: value => { definition = value; } }, getSelection: () => selection },
-      document, console: { info() {}, warn() {} },
+      document, AbortController, setTimeout, clearTimeout, console: { info() {}, warn() {} },
       fetch: async () => ({ ok: true, json: async () => ({ settings: { enabled: true } }) }),
       IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
       ResizeObserver: class { observe() {} disconnect() {} },
