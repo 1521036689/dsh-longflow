@@ -18,9 +18,9 @@ test('真实 Node 内置命名导入被路由，设置持久化、扫描及卸�
   const send = async (route, method = 'GET', body) => {
     const req = Readable.from(body === undefined ? [] : [JSON.stringify(body)]);
     req.method = method;
-    req.headers = { host: '127.0.0.1:4500', origin: 'http://127.0.0.1:4500', 'content-type': 'application/json', 'x-qingzhou': '1' };
+    req.headers = { host: '127.0.0.1:4500', origin: 'http://127.0.0.1:4500', 'content-type': 'application/json', 'x-longflow': '1' };
     let status; let result;
-    await handlers.get('/plugins/dsh-qingzhou' + route)(req, { writeHead(code) { status = code; }, end(value) { result = JSON.parse(value); } });
+    await handlers.get('/plugins/dsh-longflow' + route)(req, { writeHead(code) { status = code; }, end(value) { result = JSON.parse(value); } });
     return { status, result };
   };
   try {
@@ -64,8 +64,8 @@ test('异步启用期间卸载不会在稍后重新挂载快照路由', async ()
     dispose = await apply({ webServer: { register({ path: route, handler }) { handlers.set(route, handler); return () => handlers.delete(route); } } }, { home, snapshotRoot: target });
     fs.access = async (...args) => { if (args[0] === target) { entered(); await gate; } return originalAccess(...args); };
     const req = Readable.from([JSON.stringify({ snapshotEnabled: true })]);
-    req.method = 'POST'; req.headers = { 'content-type': 'application/json', 'x-qingzhou': '1' };
-    pending = handlers.get('/plugins/dsh-qingzhou/settings')(req, { writeHead() {}, end() {} });
+    req.method = 'POST'; req.headers = { 'content-type': 'application/json', 'x-longflow': '1' };
+    pending = handlers.get('/plugins/dsh-longflow/settings')(req, { writeHead() {}, end() {} });
     await waiting;
     dispose();
     release();
@@ -130,7 +130,7 @@ test('服务切换时旧性能接口被锁定，清理失败保留新服务原�
         webServer: { register({ path: route, handler }) { routes.set(route, handler); return () => routes.delete(route); } },
       }, { home });
       const panel = async () => {
-        let result; await routes.get('/plugins/dsh-qingzhou/panel')({ method: 'GET' },
+        let result; await routes.get('/plugins/dsh-longflow/panel')({ method: 'GET' },
           { writeHead(code) { assert.equal(code, 200); }, end(value) { result = JSON.parse(value); } });
         return result;
       };

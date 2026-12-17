@@ -1,7 +1,7 @@
-轻舟历史目录优化的 preview 与线性折叠思路参考：
+长流历史目录优化的 preview 与线性折叠思路参考：
 https://github.com/orangeofcarl0-sys/dsh-large-proj-perf
 提交 5e9898bb6e0c223697db1f90808a7f79b50eecad，lib/fast-turn-outline.js。
-轻舟使用局部同步重建适配，未沿用全局可变 apply。
+长流使用局部同步重建适配，未沿用全局可变 apply。
 
 MIT License
 

@@ -18,9 +18,9 @@ test('重命名失败后可以重试保存，遗留的旧临时文件不阻塞�
     dispose = await apply({ webServer: { register({ path: route, handler }) { handlers.set(route, handler); return () => handlers.delete(route); } } }, { home: root });
     const send = async () => {
       const req = Readable.from([JSON.stringify({ enabled: false })]);
-      req.method = 'POST'; req.headers = { 'content-type': 'application/json', 'x-qingzhou': '1' };
+      req.method = 'POST'; req.headers = { 'content-type': 'application/json', 'x-longflow': '1' };
       let status;
-      await handlers.get('/plugins/dsh-qingzhou/settings')(req, { writeHead(code) { status = code; }, end() {} });
+      await handlers.get('/plugins/dsh-longflow/settings')(req, { writeHead(code) { status = code; }, end() {} });
       return status;
     };
     fs.rename = async (...args) => {

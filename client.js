@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: 'dsh-qingzhou',
+  id: 'dsh-longflow',
   factory: require => {
     const React = require('react');
     const h = React.createElement;
@@ -104,7 +104,7 @@ function startSample(env, done, durationMs = 8000) {
 function diagnosticReport(data, metrics, sample) {
   const pick = (value, keys) => Object.fromEntries(keys.filter(key => ['number', 'boolean'].includes(typeof value?.[key]) && (typeof value[key] !== 'number' || Number.isFinite(value[key]))).map(key => [key, value[key]]));
   return {
-    plugin: 'dsh-qingzhou', version: data?.version, createdAt: new Date().toISOString(),
+    plugin: 'dsh-longflow', version: data?.version, createdAt: new Date().toISOString(),
     settings: pick(data?.settings, ['enabled', 'manualFold', 'snapshotEnabled', 'fastOutline', 'initialMessages', 'overscan']),
     rendering: pick(metrics, ['total', 'sleeping']),
     outline: pick(data?.performance?.outline, ['active', 'enabled', 'builds', 'restores', 'events']),
@@ -349,8 +349,8 @@ function createEndedFoldComponents(React, preferences) {
   return { wrapFlow, wrapControl, wrapAssistant };
 }
 
-    const BASE = '/plugins/dsh-qingzhou';
-    const VERSION = '1.1.5';
+    const BASE = '/plugins/dsh-longflow';
+    const VERSION = '1.1.6';
     let enabled = false;
     let manualFold = false;
     let overscan = 900;
@@ -397,7 +397,7 @@ function createEndedFoldComponents(React, preferences) {
       try {
         return await Promise.race([interrupted, (async () => {
           const response = await fetch(BASE + suffix, value === undefined ? { cache: 'no-store', signal: controller.signal } : {
-            method: 'POST', headers: { 'content-type': 'application/json', 'x-qingzhou': '1' }, body: JSON.stringify(value), signal: controller.signal,
+            method: 'POST', headers: { 'content-type': 'application/json', 'x-longflow': '1' }, body: JSON.stringify(value), signal: controller.signal,
           });
           const data = await response.json();
           if (!response.ok) throw new Error(data.error ?? '请求失败（' + response.status + '）');
@@ -412,7 +412,7 @@ function createEndedFoldComponents(React, preferences) {
       settingsWrite = queued;
       try {
         if (previous) await previous;
-        if (lifecycle !== lifecycleRevision) throw new Error('轻舟已卸载，设置请求已取消');
+        if (lifecycle !== lifecycleRevision) throw new Error('长流已卸载，设置请求已取消');
         return await request('/settings', value);
       } finally {
         if (settingsWrite === queued) settingsWrite = null;
@@ -648,7 +648,7 @@ function createEndedFoldComponents(React, preferences) {
         ?? (foldReason ? '回合折叠未就绪：' + foldReason : null);
       return h('main', { className: 'qz-panel', 'aria-busy': busy || (!data && !loadError) },
         h('header', { className: 'qz-heading' }, h('div', { className: 'qz-mark' }, h(Mark)),
-          h('div', null, h('div', { className: 'qz-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '轻舟'), h('p', null, '让长对话轻一点。')),
+          h('div', null, h('div', { className: 'qz-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '长流'), h('p', null, '让长对话轻一点。')),
           h('span', { className: 'qz-version' }, 'v' + VERSION)),
         note ? h('div', { className: 'qz-alert', role: 'alert' }, note) : null,
         !data || loadError ? h('div', { className: 'qz-load-status', role: 'status' },
@@ -750,7 +750,7 @@ function createEndedFoldComponents(React, preferences) {
               h('div', { className: 'qz-history-actions' }, h('button', { id: 'qz-history-confirm', className: 'qz-button', type: 'button', disabled: historyBusy || Boolean(cleanup?.running), onClick: cleanSnapshots }, '确认清理'),
                 h('button', { className: 'qz-button', type: 'button', disabled: historyBusy, onClick: () => setConfirmCleanup(false) }, '取消'))) : null) : null),
         h('footer', { className: 'qz-footer' }, h('span', null, '历史与附件完整保留'),
-          h('p', null, '首次打开仍需读取完整日志，轻舟加速历史目录重建并分批呈现正文。日志增长与实时会话事件树仍由宿主管理。')));
+          h('p', null, '首次打开仍需读取完整日志，长流加速历史目录重建并分批呈现正文。日志增长与实时会话事件树仍由宿主管理。')));
     }
     const apply = ctx => {
       lifecycleRevision++;
@@ -760,7 +760,7 @@ function createEndedFoldComponents(React, preferences) {
       let active = true;
       try {
         if (typeof document !== 'undefined') {
-          const style = document.createElement('style'); style.textContent = CSS; style.dataset.qingzhou = VERSION;
+          const style = document.createElement('style'); style.textContent = CSS; style.dataset.longflow = VERSION;
           document.head.append(style); disposers.push(() => style.remove());
           const restoreSelection = () => {
             if (full || !enabled) return;
@@ -780,13 +780,13 @@ function createEndedFoldComponents(React, preferences) {
           document.addEventListener('keydown', keydown, true);
           disposers.push(() => document.removeEventListener('keydown', keydown, true));
         }
-      } catch (error) { console.warn('轻舟样式或快捷键未就绪', error); }
+      } catch (error) { console.warn('长流样式或快捷键未就绪', error); }
       try {
         disposers.push(ctx.slots.inject('settings.section', () => {
-          try { return ctx.slots.register({ name: 'settings.section', id: 'dsh-qingzhou', order: 46, label: () => '轻舟' }, Panel); }
+          try { return ctx.slots.register({ name: 'settings.section', id: 'dsh-longflow', order: 46, label: () => '长流' }, Panel); }
           catch (error) { adapterError = '设置页注册失败：' + error.message; return () => {}; }
         }));
-      } catch (error) { console.warn('轻舟设置页不可用', error); }
+      } catch (error) { console.warn('长流设置页不可用', error); }
       try {
         if (typeof ctx.slots.entries === 'function' && typeof window !== 'undefined' && ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2'].includes(window.__DSH_BOOT__?.release?.version)) {
           adapter = wrapEntries(ctx.slots, 'conversation.chat.node', makeBoundary);
@@ -807,7 +807,7 @@ function createEndedFoldComponents(React, preferences) {
         void request('/panel', undefined, controller.signal).then(data => { if (active && preferenceRevision === initialRevision) applyPreferences(data.settings, false); }).catch(() => {});
         disposers.push(() => { active = false; controller.abort(); });
       }
-      console.info('轻舟 client 已激活，消息适配=' + (adapter?.status().wrapped ?? 0));
+    console.info('长流 client 已激活，消息适配=' + (adapter?.status().wrapped ?? 0));
       return () => {
         if (!active) return;
         active = false;
@@ -817,6 +817,6 @@ function createEndedFoldComponents(React, preferences) {
         for (const dispose of disposers.reverse()) { try { dispose?.(); } catch {} }
       };
     };
-    return { name: 'dsh-qingzhou', inject: ['slots'], apply };
+    return { name: 'dsh-longflow', inject: ['slots'], apply };
   },
 });

@@ -1,5 +1,10 @@
 # 更新记录
 
+## 1.1.6 · 2026-12-17
+
+- 插件完整更名为长流（Longflow / `dsh-longflow`），同步更新 DSH 注册身份、设置页、API 路由与安装入口。
+- 从旧 `dsh-qingzhou` 迁移时继续读取 `.dsh/qingzhou/settings.json` 和 `DSH-Qingzhou/snapshots`；按 README 步骤更换插件，不需搬移用户数据。
+
 ## 1.1.5 · 2026-12-16
 
 - 回答结束后收起工作步骤并保留最终答复；失败或插入输入时按可确认边界处理，支持手动展开和搜索恢复。

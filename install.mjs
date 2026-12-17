@@ -7,10 +7,10 @@ const profile = path.join(os.homedir(), '.dsh/profiles/desktop');
 const removing = process.argv.includes('--uninstall');
 const pkgFile = path.join(profile, 'package.json');
 const lockFile = path.join(profile, 'pnpm-lock.yaml');
-const link = path.join(profile, 'node_modules/dsh-qingzhou');
+const link = path.join(profile, 'node_modules/dsh-longflow');
 const specifier = 'link:' + root.replaceAll(path.sep, '/');
 async function atomicWrite(file, value) {
-  const temporary = file + '.qingzhou-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.new';
+  const temporary = file + '.longflow-' + Date.now() + '-' + Math.random().toString(36).slice(2) + '.new';
   let owned = true; let written = false;
   try {
     await fs.writeFile(temporary, value, { encoding: 'utf8', flag: 'wx' });
@@ -40,22 +40,27 @@ for (const file of [pkgFile, lockFile]) {
 }
 const nl = String.fromCharCode(10);
 const lines = lockSource.split(nl);
-const index = lines.findIndex(line => line.trimEnd() === '      dsh-qingzhou:');
-if (index >= 0) {
-  if (!lines[index + 1]?.includes('specifier: link:') || !lines[index + 2]?.includes('version: link:')) throw new Error('锁文件已有未知轻舟配置，停止');
+let previousPosition = -1;
+for (const name of ['dsh-qingzhou', 'dsh-longflow']) {
+  const index = lines.findIndex(line => line.trimEnd() === '      ' + name + ':');
+  if (index < 0) continue;
+  if (!lines[index + 1]?.includes('specifier: link:') || !lines[index + 2]?.includes('version: link:')) throw new Error('锁文件已有未知 ' + name + ' 配置，停止');
+  previousPosition = previousPosition < 0 ? index : Math.min(previousPosition, index);
   lines.splice(index, 3);
 }
 const committed = [];
 let createdLink = false;
 delete pkg.dependencies['dsh-qingzhou'];
-pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter(value => value !== 'dsh-qingzhou');
+delete pkg.dependencies['dsh-longflow'];
+pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter(value => !['dsh-qingzhou', 'dsh-longflow'].includes(value));
 try {
 if (!removing) {
-  pkg.dependencies['dsh-qingzhou'] = specifier;
-  pkg.dsh.profile.bundles.push('dsh-qingzhou');
-  const after = index >= 0 ? index : lines.findIndex(line => line.trimEnd() === '      dsh-workbuddy:');
+  pkg.dependencies['dsh-longflow'] = specifier;
+  pkg.dsh.profile.bundles.push('dsh-longflow');
+  const after = previousPosition >= 0 ? Math.min(previousPosition, lines.length)
+    : lines.findIndex(line => line.trimEnd() === '      dsh-workbuddy:');
   if (after < 0) throw new Error('未找到 desktop importer，停止');
-  lines.splice(after, 0, '      dsh-qingzhou:', '        specifier: ' + specifier, '        version: ' + specifier);
+  lines.splice(after, 0, '      dsh-longflow:', '        specifier: ' + specifier, '        version: ' + specifier);
   try {
     const stat = await fs.lstat(link);
     if (!stat.isSymbolicLink() || await fs.realpath(link) !== await fs.realpath(root)) throw new Error('安装路径被其它目录占用');

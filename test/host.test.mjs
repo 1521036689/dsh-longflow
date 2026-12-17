@@ -23,10 +23,11 @@ test('二轮设置只接受明确档位，旧版布尔设置仍可读取', () =>
 });
 
 test('写接口拒绝跨站、非 JSON 及缺少插件请求标记', () => {
-  const headers = { host: '127.0.0.1:4500', origin: 'http://127.0.0.1:4500', 'content-type': 'application/json', 'x-qingzhou': '1' };
+  const headers = { host: '127.0.0.1:4500', origin: 'http://127.0.0.1:4500', 'content-type': 'application/json', 'x-longflow': '1' };
   assert.equal(allowWrite({ headers }), true);
   assert.equal(allowWrite({ headers: { ...headers, origin: 'https://evil.example' } }), false);
-  assert.equal(allowWrite({ headers: { ...headers, 'x-qingzhou': undefined } }), false);
+  assert.equal(allowWrite({ headers: { ...headers, 'x-longflow': undefined } }), false);
+  assert.equal(allowWrite({ headers: { ...headers, 'x-longflow': undefined, 'x-qingzhou': '1' } }), false);
   assert.equal(allowWrite({ headers: { ...headers, 'content-type': 'text/plain' } }), false);
   assert.equal(allowWrite({ headers: { ...headers, origin: 'null' } }), false);
 });

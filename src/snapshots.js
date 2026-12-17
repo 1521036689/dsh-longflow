@@ -77,7 +77,7 @@ export function createSnapshotManager({ roots, activePaths = () => new Set(), pr
     status: () => job ? { ...job, results: [...job.results] } : null,
     settled: () => work,
     async preview() {
-      if (disposed) throw new Error('轻舟已卸载');
+      if (disposed) throw new Error('长流已卸载');
       if (previewing || job?.running) throw new Error('快照任务正在进行，请稍后重试');
       previewing = true; selection = null;
       try {
@@ -102,13 +102,13 @@ export function createSnapshotManager({ roots, activePaths = () => new Set(), pr
           } catch (error) { errors.push({ root, error: error.message }); }
         }
         const token = randomUUID(); const expiresAt = now() + 5 * 60000;
-        if (disposed) throw new Error('轻舟已卸载');
+        if (disposed) throw new Error('长流已卸载');
         selection = { token, expiresAt, retained };
         return { token, expiresAt, items, errors, truncated, minimumAgeHours: 24 };
       } finally { previewing = false; }
     },
     startCleanup(value) {
-      if (disposed) throw new Error('轻舟已卸载');
+      if (disposed) throw new Error('长流已卸载');
       if (value?.confirm !== true) throw new Error('请明确确认清理所选历史快照');
       if (previewing || job?.running) throw new Error('快照任务正在进行，请稍后重试');
       if (!selection || value.token !== selection.token || now() >= selection.expiresAt) throw new Error('预览已失效，请重新扫描');
