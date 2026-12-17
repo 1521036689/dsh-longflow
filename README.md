@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/cover.svg" alt="长流 Longflow · 让长对话轻一点" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.6">v1.1.6</a> ·
+  <a href="https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.7">v1.1.7</a> ·
   <a href="https://github.com/topics/dsh-plugin">DSH 插件</a> ·
   <a href="LICENSE">MIT</a> ·
   <a href="CHANGELOG.md">更新记录</a>
@@ -13,7 +13,7 @@ Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping,
 
 ## 适用版本
 
-已适配 **Windows 桌面版 DSH 0.2.2-rc.5、0.3.0-rc.1 和 0.3.0-rc.2**。RC2 首屏加载与聊天插槽已用真实 RC2 服务集成验证；RC2 的回合目录状态由 sessionData 持有，历史加速依赖的旧式 registrations/buildCell/restore 接口已移除，因此长流在该版本保留原生目录实现并显示回退原因。未知版本、其它操作系统和 Web 部署尚未验收；内部接口变化或被锁定时，对应优化停用。
+已适配 **Windows 桌面版 DSH 0.2.2-rc.5、0.3.0-rc.1、0.3.0-rc.2、0.3.0-rc.3 和 0.3.0-rc.4**。RC4 首屏加载、聊天插槽与卸载还原已用真实 RC4 宿主服务集成验证；RC3 按同一接口启用；RC2 的回合目录状态由 sessionData 持有，历史加速依赖的旧式 registrations/buildCell/restore 接口已移除，因此长流在该版本保留原生目录实现并显示回退原因。未知版本、其它操作系统和 Web 部署尚未验收；内部接口变化或被锁定时，对应优化停用。
 
 ## 安装
 
@@ -21,7 +21,7 @@ Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping,
 
 1. 启动 DSH，打开 **插件 → 添加插件**（或插件市场中的添加入口）。
 2. 移除旧的 `dsh-qingzhou`。
-3. 从 [v1.1.6 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.6) 下载 `dsh-longflow-1.1.6.tgz`，在添加插件界面选择这个本地文件。
+3. 从 [v1.1.7 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.7) 下载 `dsh-longflow-1.1.7.tgz`，在添加插件界面选择这个本地文件。
 4. 安装完成后重启 DSH，进入 **设置 → 长流**。
 
 插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。不要同时加载 `dsh-qingzhou` 和 `dsh-longflow`，否则会出现重复注册。移除旧插件不会删除设置或快照：它们仍保留于 `.dsh/qingzhou/settings.json` 与 `DSH-Qingzhou/snapshots`。
@@ -37,7 +37,7 @@ Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping,
 | 回答结束后收起工作步骤 | 结束后收起中间回复、工具与思考，仅显示最终答复；保留输入、错误和耗时。结束或最终答复边界不明确时保留部分内容，可手动展开或搜索恢复。 |
 | 首屏消息预算 | 24 / 50 / 原生三档，默认 24；下次打开或重连生效。按原生消息事件计数，向上翻页仍可读取更早历史。 |
 | 滚动预加载 | 节省内存 / 均衡 / 滚动优先，分别为 350 / 900 / 1600px；默认均衡，修改后即时应用。 |
-| 历史目录加速 | 在已验证的 RC5 投影接口中优化同步冷重建；RC1/RC2 接口不同，自动保留原生实现。实时事件继续使用宿主逻辑。 |
+| 历史目录加速 | 在已验证的 RC5 投影接口中优化同步冷重建；RC1–RC4 接口不同，自动保留原生实现。实时事件继续使用宿主逻辑。 |
 | 按需诊断 | 手动采样 8 秒，查看长任务、阻塞合计和最长帧间隔；复制诊断仅含白名单统计。 |
 | 扫描用量 | 按需统计会话、附件、插件数据、缓存及新快照；只读、有界、不跟随链接，明确报告缺失或未完成。 |
 | 自定义新快照目录 | 输入绝对路径后保存；自动创建目录并真实验证可写。只影响未来新快照，旧快照留在原位。 |
@@ -73,14 +73,16 @@ npm run build
 npm run pack:check
 ```
 
-默认测试运行可独立验证的行为，并将真实宿主集成用例标记为跳过。RC5 专项测试使用 `DSH_TEST_ROOT` 指向含 `0.2.2-rc.5` 模块的运行包目录；RC2 首屏集成测试使用 `DSH_RC2_TEST_ROOT` 指向含 `0.3.0-rc.2` 模块的 CLI 包目录，然后运行 `npm test`。版本不匹配时会跳过对应版本的真实宿主用例。
+默认测试运行可独立验证的行为，并将真实宿主集成用例标记为跳过。RC5 专项测试使用 `DSH_TEST_ROOT` 指向含 `0.2.2-rc.5` 模块的运行包目录；RC 首屏集成测试使用 `DSH_RC2_TEST_ROOT` 指向含目标版本模块的 CLI 包目录，并用 `DSH_HOST_VERSION` 指定目标版本（默认 `0.3.0-rc.2`，RC3/RC4 分别传 `0.3.0-rc.3` / `0.3.0-rc.4`），然后运行 `npm test`。版本不匹配时会跳过对应版本的真实宿主用例。
 
 ```powershell
 $env:DSH_TEST_ROOT = 'X:/path/to/dsh'
-$env:DSH_RC2_TEST_ROOT = 'X:/path/to/rc2/node_modules/@deepseek-ai/dsh'
+$env:DSH_RC2_TEST_ROOT = 'X:/path/to/rc4/node_modules/@deepseek-ai/dsh'
+$env:DSH_HOST_VERSION = '0.3.0-rc.4'
 npm test
 Remove-Item Env:DSH_TEST_ROOT
 Remove-Item Env:DSH_RC2_TEST_ROOT
+Remove-Item Env:DSH_HOST_VERSION
 ```
 
 1.1.1 的桌面验收覆盖目录保存、中文路径、恢复默认、设置持久化、开关、滚回、查找/选区和窄屏。路由另经真实 Node 文件系统测试；**未发起新的模型轮次，尚未在线验收该轮次中的快照创建**。自动测试不能替代这项在线验收。

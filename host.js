@@ -10,7 +10,7 @@ import { createSnapshotManager } from './src/snapshots.js';
 
 export const name = 'dsh-longflow';
 export const inject = ['webServer'];
-export const VERSION = '1.1.6';
+export const VERSION = '1.1.7';
 const BASE = '/plugins/dsh-longflow';
 const defaults = { enabled: true, manualFold: true, snapshotEnabled: true, snapshotDirectory: '', fastOutline: true, initialMessages: 24, overscan: 900 };
 
@@ -164,7 +164,7 @@ export const apply = async (ctx, config = {}) => {
       } catch (error) { outlineError = '旧接口无法完全还原，已保留新服务原生行为：' + String(error.message); }
     }
     const web = realService(ctx, 'sessionController')?.webController;
-    const openingSupported = ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2'].includes(hostVersion);
+    const openingSupported = ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4'].includes(hostVersion);
     if (!openingSupported) openingError = '当前宿主版本尚未核验首屏接口，沿用原生';
     if (openingSupported && web && web !== attachedWeb && typeof web.follow === 'function') {
       const previous = opening; opening = undefined; openingError = null; attachedWeb = web;
