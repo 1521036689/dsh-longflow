@@ -8,13 +8,14 @@ import { pathToFileURL } from 'node:url';
 import { apply } from '../host.js';
 
 const ROOT = process.env.DSH_RC2_TEST_ROOT;
-const rc2 = { skip: !ROOT && '未设置 DSH_RC2_TEST_ROOT，跳过官方 RC2 集成测试' };
+const EXPECTED = process.env.DSH_HOST_VERSION || '0.3.0-rc.2';
+const rc2 = { skip: !ROOT && '未设置 DSH_RC2_TEST_ROOT，跳过官方 RC 集成测试' };
 
-test('RC2 宿主启用首屏预算、保留用户偏好并明确回退原生目录', rc2, async () => {
+test('RC 宿主(' + EXPECTED + ')启用首屏预算、保留用户偏好并明确回退原生目录', rc2, async () => {
   const require = createRequire(path.join(ROOT, 'package.json'));
   for (const name of ['dsh-session-projection', 'dsh-session-data', 'dsh-session-turn-outline', 'dsh-api-session-controller', 'dsh-client-ui-chat']) {
     const pkg = JSON.parse(await fs.readFile(require.resolve('@deepseek-ai/' + name + '/package.json'), 'utf8'));
-    assert.equal(pkg.version, '0.3.0-rc.2', '必须使用真实目标版本');
+    assert.equal(pkg.version, EXPECTED, '必须使用真实目标版本');
   }
   const { Context } = await import(pathToFileURL(require.resolve('@deepseek-ai/cordis')));
   const { SessionDataService } = await import(pathToFileURL(require.resolve('@deepseek-ai/dsh-session-data')));
@@ -29,7 +30,7 @@ test('RC2 宿主启用首屏预算、保留用户偏好并明确回退原生目�
     registration = registry.viewCells.get('turnOutline');
   });
   await owner;
-  assert.ok(registration, '必须使用已登记原生 turnOutline 的真实 RC2 服务');
+  assert.ok(registration, '必须使用已登记原生 turnOutline 的真实宿主服务');
   assert.equal(registry.registrations, undefined);
   assert.equal(registry.buildCell, undefined);
   assert.equal(registry.restore, undefined);
@@ -54,7 +55,7 @@ test('RC2 宿主启用首屏预算、保留用户偏好并明确回退原生目�
     dispose = await apply(ctx, { home: root, snapshotRoot: path.join(root, 'snapshots') });
     let state;
     await routes.get('/plugins/dsh-longflow/panel')({ method: 'GET' }, { writeHead() {}, end(value) { state = JSON.parse(value); } });
-    assert.equal(state.performance.hostVersion, '0.3.0-rc.2');
+    assert.equal(state.performance.hostVersion, EXPECTED);
     assert.equal(state.performance.opening.active, true);
     assert.equal(state.performance.outline.active, false);
     assert.match(state.performance.outline.reason, /版本|原生|sessionData/);

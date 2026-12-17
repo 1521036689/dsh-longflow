@@ -1,5 +1,10 @@
 # 更新记录
 
+## 1.1.7 · 2026-12-17
+
+- 适配 DSH 0.3.0-rc.3 / 0.3.0-rc.4：更新 `engines.dsh` 与首屏预算、聊天插槽版本白名单，`host.js`、`src/client-runtime.js`、`client.js` 同步重建。
+- 真实宿主集成测试改用 `DSH_HOST_VERSION` 指定目标版本；已在 rc.4 真实 CLI 上通过首屏预算启用、原生目录回退与卸载还原验证。
+
 ## 1.1.6 · 2026-12-17
 
 - 插件完整更名为长流（Longflow / `dsh-longflow`），同步更新 DSH 注册身份、设置页、API 路由与安装入口。

@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     try { flush = require('react-dom').flushSync ?? flush; } catch {}
     /* RENDER_CORE */
     const BASE = '/plugins/dsh-longflow';
-    const VERSION = '1.1.6';
+    const VERSION = '1.1.7';
     let enabled = false;
     let manualFold = false;
     let overscan = 900;
@@ -446,7 +446,7 @@ window.__ModuleLoader__.load({
         }));
       } catch (error) { console.warn('长流设置页不可用', error); }
       try {
-        if (typeof ctx.slots.entries === 'function' && typeof window !== 'undefined' && ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2'].includes(window.__DSH_BOOT__?.release?.version)) {
+        if (typeof ctx.slots.entries === 'function' && typeof window !== 'undefined' && ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4'].includes(window.__DSH_BOOT__?.release?.version)) {
           adapter = wrapEntries(ctx.slots, 'conversation.chat.node', makeBoundary);
           if (endedFold) flowAdapter = wrapEntries(ctx.slots, 'conversation.chat.flow', endedFold.wrapFlow);
           disposers.push(() => adapter?.dispose());

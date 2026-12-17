@@ -121,7 +121,7 @@ test('启动读取先完成不应作废面板首次读取', async () => {
   } finally { ui.close(); }
 });
 
-for (const version of ['0.3.0-rc.1', '0.3.0-rc.2']) test(version + '聊天接口通过适配门并保留350px', async () => {
+for (const version of ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']) test(version + '聊天接口通过适配门并保留350px', async () => {
   const original = () => null; const entry = { component: original };
   const ui = await panel({ version, entries: { 'conversation.chat.node': [entry] } });
   try { assert.notEqual(entry.component, original); assert.equal(find(ui.render(), node => node.props.id === 'qz-overscan').props.value, 350); }
