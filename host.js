@@ -8,10 +8,10 @@ import { installOutline, installOpening, realService } from './src/performance.j
 import { observeOutlineRegistrations, prepareNativeOutlineParser } from './src/provenance.js';
 import { createSnapshotManager } from './src/snapshots.js';
 
-export const name = 'dsh-qingzhou';
+export const name = 'dsh-longflow';
 export const inject = ['webServer'];
-export const VERSION = '1.1.5';
-const BASE = '/plugins/dsh-qingzhou';
+export const VERSION = '1.1.6';
+const BASE = '/plugins/dsh-longflow';
 const defaults = { enabled: true, manualFold: true, snapshotEnabled: true, snapshotDirectory: '', fastOutline: true, initialMessages: 24, overscan: 900 };
 
 function snapshotDirectory(value) {
@@ -41,7 +41,7 @@ export function validateSettings(value) {
 
 export function allowWrite(req) {
   const headers = req.headers;
-  if (!String(headers['content-type']).startsWith('application/json') || headers['x-qingzhou'] !== '1') return false;
+  if (!String(headers['content-type']).startsWith('application/json') || headers['x-longflow'] !== '1') return false;
   if (headers['sec-fetch-site'] === 'cross-site') return false;
   const origin = headers.origin;
   if (!origin) return true;
@@ -114,7 +114,7 @@ export const apply = async (ctx, config = {}) => {
     } catch { /* 来源未知时保留原生目录重建，仍提供加载顺序服务。 */ }
     const registry = realService(ctx, 'sessionProjections');
     const observer = observeOutlineRegistrations(registry);
-    const release = ctx.provide('qingzhouOutlineProvenance', Object.freeze({ ready: true }));
+    const release = ctx.provide('longflowOutlineProvenance', Object.freeze({ ready: true }));
     return async () => {
       await release();
       observer.dispose();
@@ -284,14 +284,14 @@ export const apply = async (ctx, config = {}) => {
     let candidate;
     try {
       const next = { ...settings, ...validateSettings(await readBody(req)) };
-      if (disposed) throw new Error('轻舟已卸载，请重新打开设置');
+      if (disposed) throw new Error('长流已卸载，请重新打开设置');
       const nextTarget = next.snapshotDirectory || defaultTarget;
       if (nextTarget !== target || (next.snapshotEnabled && !router)) await prepareSnapshotDirectory(nextTarget);
-      if (disposed) throw new Error('轻舟已卸载，请重新打开设置');
+      if (disposed) throw new Error('长流已卸载，请重新打开设置');
       if (next.snapshotEnabled && !router) candidate = installSnapshotRouter({ fs, tempRoot: os.tmpdir(), target: nextTarget, sync: syncBuiltinESMExports, paused: true });
       pendingSave = saveSettings(stateFile, next, controller.signal);
       await pendingSave;
-      if (disposed) throw new Error('轻舟已卸载，请重新打开设置');
+      if (disposed) throw new Error('长流已卸载，请重新打开设置');
       if (nextTarget !== target) { target = nextTarget; scan = null; scanRevision++; }
       settings = next; settingsError = null;
       if (candidate) { candidate.activate(); router = candidate; candidate = undefined; }
@@ -299,6 +299,6 @@ export const apply = async (ctx, config = {}) => {
       send(res, 200, state());
     } finally { candidate?.dispose(); pendingSave = undefined; saving = false; }
   });
-  ctx.logger?.info?.('轻舟 host 就绪：容量面板已挂载，快照路由=' + Boolean(router));
+  ctx.logger?.info?.('长流 host 就绪：容量面板已挂载，快照路由=' + Boolean(router));
   return dispose;
 };

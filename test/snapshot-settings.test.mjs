@@ -20,9 +20,9 @@ async function fixture(run) {
   const send = async (route, body, chunks) => {
     const req = Readable.from(chunks ?? (body === undefined ? [] : [JSON.stringify(body)]));
     req.method = body === undefined ? 'GET' : 'POST';
-    req.headers = { 'content-type': 'application/json', 'x-qingzhou': '1' };
+    req.headers = { 'content-type': 'application/json', 'x-longflow': '1' };
     let status; let result;
-    await handlers.get('/plugins/dsh-qingzhou' + route)(req, { writeHead(code) { status = code; }, end(value) { result = JSON.parse(value); } });
+    await handlers.get('/plugins/dsh-longflow' + route)(req, { writeHead(code) { status = code; }, end(value) { result = JSON.parse(value); } });
     return { status, result };
   };
   try { await start(); await run({ root, home, target, file, send, stop, start }); }
@@ -94,7 +94,7 @@ test('不可写目录与设置提交失败保持原文件、原路由并允许�
 }));
 
 test('请求分块恰好切开中文 UTF-8 时，保存路径逐字节不变', async () => fixture(async ({ root, file, send }) => {
-  const custom = path.join(root, '轻舟目录');
+  const custom = path.join(root, '长流目录');
   const body = Buffer.from(JSON.stringify({ snapshotDirectory: custom }));
   const split = body.indexOf(Buffer.from('轻')) + 1;
   const saved = await send('/settings', {}, [body.subarray(0, split), body.subarray(split)]);

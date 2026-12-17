@@ -270,10 +270,10 @@ test('真实 Cordis Loader 先等待 provenance 服务，再运行官方 outline
   const yaml = require('js-yaml');
   const ownPatches = yaml.load(await fs.readFile(path.join(projectRoot, 'cordis.patch.yml'), 'utf8'));
   const rows = composeEntries([[{ insert: [{ id: 'session-turn-outline', name: '@deepseek-ai/dsh-session-turn-outline', inject: ['sessionProjections'] }] }], ownPatches]);
-  const prelude = rows.find(row => row.id === 'dsh-qingzhou-outline-provenance');
+  const prelude = rows.find(row => row.id === 'dsh-longflow-outline-provenance');
   const outline = rows.find(row => row.id === 'session-turn-outline');
   assert.ok(prelude); assert.deepEqual(prelude.inject, ['sessionProjections']);
-  assert.deepEqual(outline.inject, ['sessionProjections', 'qingzhouOutlineProvenance']);
+  assert.deepEqual(outline.inject, ['sessionProjections', 'longflowOutlineProvenance']);
 
   const context = new Context();
   context.baseUrl = pathToFileURL(hostRoot + path.sep).href;
@@ -296,7 +296,7 @@ test('真实 Cordis Loader 先等待 provenance 服务，再运行官方 outline
     assert.strictEqual(sourceDefinitionFor(registered), canonical, '真实 Loader acquire 必须关联官方输入 definition');
     assert.equal(registry.acquire.name, 'wrapped', 'observer 必须在官方服务登记前安装');
 
-    await loader.resolve('dsh-qingzhou-outline-provenance').fiber.dispose();
+    await loader.resolve('dsh-longflow-outline-provenance').fiber.dispose();
     assert.equal(sourceDefinitionFor(registered), undefined, '卸载前置服务后认证须失效');
   } finally {
     await context.fiber.dispose();

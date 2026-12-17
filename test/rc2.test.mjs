@@ -53,7 +53,7 @@ test('RC2 宿主启用首屏预算、保留用户偏好并明确回退原生目�
     process.argv[1] = path.join(ROOT, 'lib/bin.js');
     dispose = await apply(ctx, { home: root, snapshotRoot: path.join(root, 'snapshots') });
     let state;
-    await routes.get('/plugins/dsh-qingzhou/panel')({ method: 'GET' }, { writeHead() {}, end(value) { state = JSON.parse(value); } });
+    await routes.get('/plugins/dsh-longflow/panel')({ method: 'GET' }, { writeHead() {}, end(value) { state = JSON.parse(value); } });
     assert.equal(state.performance.hostVersion, '0.3.0-rc.2');
     assert.equal(state.performance.opening.active, true);
     assert.equal(state.performance.outline.active, false);

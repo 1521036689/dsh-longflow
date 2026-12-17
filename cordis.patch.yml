@@ -1,12 +1,12 @@
 - insert:
-    - id: dsh-qingzhou-outline-provenance
-      name: dsh-qingzhou
+    - id: dsh-longflow-outline-provenance
+      name: dsh-longflow
       inject: [sessionProjections]
       config:
         outlineProvenancePrelude: true
 
-    - id: dsh-qingzhou
-      name: dsh-qingzhou
+    - id: dsh-longflow
+      name: dsh-longflow
 
 - id: session-turn-outline
-  inject: [sessionProjections, qingzhouOutlineProvenance]
+  inject: [sessionProjections, longflowOutlineProvenance]

@@ -1,37 +1,43 @@
-<p align="center"><img src="assets/cover.svg" alt="轻舟 Qingzhou · 让长对话轻一点" width="100%"></p>
+<p align="center"><img src="assets/cover.svg" alt="长流 Longflow · 让长对话轻一点" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/1521036689/dsh-qingzhou/releases/tag/v1.1.5">v1.1.5</a> ·
+  <a href="https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.6">v1.1.6</a> ·
   <a href="https://github.com/topics/dsh-plugin">DSH 插件</a> ·
   <a href="LICENSE">MIT</a> ·
   <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-轻舟是一个 DeepSeek Harness（DSH）社区插件。长对话中暂时看不到的富内容可以休眠，滚回时恢复；历史目录、首屏消息和工作区快照也有各自的减负开关。
+长流（Longflow）是一个 DeepSeek Harness（DSH）社区插件。长对话中暂时看不到的富内容可以休眠，滚回时恢复；历史目录、首屏消息和工作区快照也有各自的减负开关。
 
-Qingzhou is a community plugin for DeepSeek Harness: offscreen content sleeping, faster history outline rebuilds, smaller opening batches, and configurable directories for new workspace snapshots.
+Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping, faster history outline rebuilds, smaller opening batches, and configurable directories for new workspace snapshots.
 
 ## 适用版本
 
-已适配 **Windows 桌面版 DSH 0.2.2-rc.5、0.3.0-rc.1 和 0.3.0-rc.2**。RC2 首屏加载与聊天插槽已用真实 RC2 服务集成验证；RC2 的回合目录状态由 sessionData 持有，历史加速依赖的旧式 registrations/buildCell/restore 接口已移除，因此轻舟在该版本保留原生目录实现并显示回退原因。未知版本、其它操作系统和 Web 部署尚未验收；内部接口变化或被锁定时，对应优化停用。
+已适配 **Windows 桌面版 DSH 0.2.2-rc.5、0.3.0-rc.1 和 0.3.0-rc.2**。RC2 首屏加载与聊天插槽已用真实 RC2 服务集成验证；RC2 的回合目录状态由 sessionData 持有，历史加速依赖的旧式 registrations/buildCell/restore 接口已移除，因此长流在该版本保留原生目录实现并显示回退原因。未知版本、其它操作系统和 Web 部署尚未验收；内部接口变化或被锁定时，对应优化停用。
 
 ## 安装
 
-已安装同版本 CLI 的用户，先完全退出桌面端，再运行：
+从轻舟（`dsh-qingzhou`）迁移时，先完全退出 DSH 并移除旧插件：
 
 ```powershell
-dsh plugin --profile desktop add "git+https://github.com/1521036689/dsh-qingzhou.git#v1.1.5"
+dsh plugin --profile desktop remove dsh-qingzhou
 ```
 
-重启 DSH，进入 **设置 → 轻舟**。插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。请使用已适配版本对应的 CLI；`desktop` profile 由桌面端使用，安装时需完全退出应用。
-
-也可从 [Releases](https://github.com/1521036689/dsh-qingzhou/releases) 下载 `dsh-qingzhou-1.1.5.tgz`，进入下载目录后安装：
+随后从 GitHub tag 安装长流：
 
 ```powershell
-dsh plugin --profile desktop add ./dsh-qingzhou-1.1.5.tgz
+dsh plugin --profile desktop add "git+https://github.com/1521036689/dsh-longflow.git#v1.1.6"
 ```
 
-卸载同样先退出 DSH，再运行 `dsh plugin --profile desktop remove dsh-qingzhou`。设置和已经创建的快照继续保留。
+也可以直接从 [v1.1.6 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.6) 下载 `dsh-longflow-1.1.6.tgz`，然后运行：
+
+```powershell
+dsh plugin --profile desktop add ./dsh-longflow-1.1.6.tgz
+```
+
+重启 DSH，进入 **设置 → 长流**。插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。请使用已适配版本对应的 CLI；`desktop` profile 由桌面端使用，安装前需完全退出应用。移除旧插件不会删除设置或快照：它们仍保留于 `.dsh/qingzhou/settings.json` 与 `DSH-Qingzhou/snapshots`。
+
+卸载长流同样先退出 DSH，再运行 `dsh plugin --profile desktop remove dsh-longflow`。
 
 ## 功能
 
@@ -63,7 +69,7 @@ Windows 默认目录位于**插件所在盘根目录**下的 `DSH-Qingzhou/snaps
 
 - 设置保存于用户主目录的 `.dsh/qingzhou/settings.json`；修改前保留只读备份。自定义目录会在本机面板中显示。
 - 插件不上传数据、不增加遥测、不发送模型请求。诊断复制不包含对话正文、账号、路径或容量扫描详情。
-- 轻舟保留原生外层节点和已加载事件，不是完整列表虚拟化；首次打开仍由宿主解码日志，实时事件树和会话日志增长仍由宿主管理。
+- 长流保留原生外层节点和已加载事件，不是完整列表虚拟化；首次打开仍由宿主解码日志，实时事件树和会话日志增长仍由宿主管理。
 - 容量扫描仅统计面板列出的目录，不代表整块硬盘或全部 DSH 数据，也不执行清理。
 - 不建议与修改同一历史目录或渲染插槽的其它性能插件叠加。检测到不兼容时会退回原生；组合效果需单独验证。
 
