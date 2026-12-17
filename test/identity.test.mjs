@@ -78,9 +78,11 @@ test('安装说明、更新记录与公开素材采用长流身份并保留迁�
     fs.readFile(new URL('../assets/cover.svg', import.meta.url), 'utf8'),
     fs.readFile(new URL('../THIRD-PARTY-NOTICES.txt', import.meta.url), 'utf8'),
   ]);
-  assert.match(readme, /dsh-longflow\.git#v1\.1\.6/);
+  assert.match(readme, /插件 → 添加插件/);
+  assert.match(readme, /desktop.*profile.*Electron.*独占/);
+  assert.doesNotMatch(readme, /dsh plugin --profile desktop (?:add|remove)/);
   assert.match(readme, /dsh-longflow-1\.1\.6\.tgz/);
-  assert.match(readme, /remove dsh-qingzhou/);
+  assert.match(readme, /移除旧的 `dsh-qingzhou`/);
   assert.match(readme, /\.dsh\/qingzhou\/settings\.json/);
   assert.match(readme, /DSH-Qingzhou\/snapshots/);
   assert.doesNotMatch(readme, /github\.com\/1521036689\/dsh-qingzhou/);
