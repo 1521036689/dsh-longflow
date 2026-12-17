@@ -10,7 +10,7 @@ import { createSnapshotManager } from './src/snapshots.js';
 
 export const name = 'dsh-longflow';
 export const inject = ['webServer'];
-export const VERSION = '1.1.7';
+export const VERSION = '1.2.0';
 const BASE = '/plugins/dsh-longflow';
 const defaults = { enabled: true, manualFold: true, snapshotEnabled: true, snapshotDirectory: '', fastOutline: true, initialMessages: 24, overscan: 900 };
 
@@ -18,7 +18,7 @@ function snapshotDirectory(value) {
   if (typeof value !== 'string' || value.length > 1024 || /[\x00-\x1f\x7f]/.test(value)) throw new Error('快照目录格式无效，请输入完整的绝对路径');
   const directory = value.trim();
   if (!directory) return '';
-  if (!path.isAbsolute(directory)) throw new Error('快照目录需要完整的绝对路径，例如 D:/DSH-Qingzhou/snapshots');
+  if (!path.isAbsolute(directory)) throw new Error('快照目录需要完整的绝对路径，例如 D:/DSH-Longflow/snapshots');
   if (process.platform === 'win32') {
     const root = path.parse(directory).root;
     if (!/^(?:[a-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+[\\/]?)$/i.test(root) || /[<>:"|?*]/.test(directory.replace(/^[a-z]:/i, ''))) throw new Error('快照目录包含 Windows 不支持的路径或字符');
@@ -93,7 +93,7 @@ async function prepareSnapshotDirectory(target) {
   try {
     await fs.mkdir(target, { recursive: true });
     await fs.access(target, 2);
-    const probe = path.join(target, '.qingzhou-write-' + Date.now() + '-' + Math.random().toString(36).slice(2));
+    const probe = path.join(target, '.longflow-write-' + Date.now() + '-' + Math.random().toString(36).slice(2));
     const handle = await fs.open(probe, 'wx', 0o600);
     try { await handle.writeFile(''); }
     finally { try { await handle.close(); } finally { await fs.unlink(probe); } }
@@ -121,9 +121,9 @@ export const apply = async (ctx, config = {}) => {
     };
   }
   const home = config.home ?? path.join(os.homedir(), '.dsh');
-  const stateFile = path.join(home, 'qingzhou/settings.json');
+  const stateFile = path.join(home, 'longflow/settings.json');
   const drive = path.parse(fileURLToPath(import.meta.url)).root;
-  const defaultTarget = config.snapshotRoot ?? path.join(drive, 'DSH-Qingzhou', 'snapshots');
+  const defaultTarget = config.snapshotRoot ?? path.join(drive, 'DSH-Longflow', 'snapshots');
   let settings = { ...defaults };
   let settingsError = null;
   try { settings = { ...defaults, ...validateSettings(JSON.parse(await fs.readFile(stateFile, 'utf8'))) }; } catch (error) {

@@ -11,7 +11,7 @@ import { observeOutlineRegistrations, prepareNativeOutlineParser, sourceDefiniti
 const hostRoot = process.env.DSH_TEST_ROOT;
 const hostTest = { skip: !hostRoot && '未设置 DSH_TEST_ROOT，跳过真实宿主集成测试' };
 const version = '0.2.2-rc.5';
-const header = { version: 4, id: 'qingzhou-provenance', createdAt: 0, isSeeded: false };
+const header = { version: 4, id: 'longflow-provenance', createdAt: 0, isSeeded: false };
 const require = hostRoot && createRequire(path.join(hostRoot, 'package.json'));
 let Context, Registry, canonical;
 const hostFiles = new Map();

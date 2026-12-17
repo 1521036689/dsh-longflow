@@ -68,11 +68,11 @@ test('先休眠的消息被跨屏选中时主动恢复，复制前也有同步�
     const dispose = plugin.apply({ slots: { entries: () => [entry], inject: () => () => {} }, on: () => () => {} });
     await new Promise(setImmediate);
     const props = { node: { location: { kind: 'turn', turn: { status: 'closed' } } } };
-    assert.equal(entry.component(props).props['data-qz-state'], 'sleep');
+    assert.equal(entry.component(props).props['data-lf-state'], 'sleep');
     selection.isCollapsed = false;
     assert.equal(typeof events.get(event), 'function', '必须监听 ' + event);
     events.get(event)();
-    assert.equal(entry.component(props).props['data-qz-state'], 'awake');
+    assert.equal(entry.component(props).props['data-lf-state'], 'awake');
     dispose();
     assert.equal(entry.component, original);
     assert.equal(events.size, 0, '退出应移除全部选择/快捷键监听');

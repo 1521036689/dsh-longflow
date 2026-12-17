@@ -7,10 +7,10 @@ import { Readable } from 'node:stream';
 import { apply, validateSettings } from '../host.js';
 
 async function fixture(run) {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qz-settings-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lf-settings-'));
   const home = path.join(root, 'home');
   const target = path.join(root, 'default');
-  const file = path.join(home, 'qingzhou/settings.json');
+  const file = path.join(home, 'longflow/settings.json');
   const handlers = new Map();
   let dispose;
   const start = async () => {

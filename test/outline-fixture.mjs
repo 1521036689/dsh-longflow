@@ -19,7 +19,7 @@ export async function loadHost() {
   return { require, Context: cordis.Context, Registry: projections.SessionProjectionRegistry, outline };
 }
 
-export const header = { version: 4, id: 'qingzhou-fixture', createdAt: 0, isSeeded: false };
+export const header = { version: 4, id: 'longflow-fixture', createdAt: 0, isSeeded: false };
 
 export function eventsFor(turns = 40) {
   const events = [];

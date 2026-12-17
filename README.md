@@ -1,7 +1,7 @@
 <p align="center"><img src="assets/cover.svg" alt="长流 Longflow · 让长对话轻一点" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.7">v1.1.7</a> ·
+  <a href="https://github.com/1521036689/dsh-longflow/releases/tag/v1.2.0">v1.2.0</a> ·
   <a href="https://github.com/topics/dsh-plugin">DSH 插件</a> ·
   <a href="LICENSE">MIT</a> ·
   <a href="CHANGELOG.md">更新记录</a>
@@ -13,20 +13,29 @@ Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping,
 
 ## 适用版本
 
-已适配 **Windows 桌面版 DSH 0.2.2-rc.5、0.3.0-rc.1、0.3.0-rc.2、0.3.0-rc.3 和 0.3.0-rc.4**。RC4 首屏加载、聊天插槽与卸载还原已用真实 RC4 宿主服务集成验证；RC3 按同一接口启用；RC2 的回合目录状态由 sessionData 持有，历史加速依赖的旧式 registrations/buildCell/restore 接口已移除，因此长流在该版本保留原生目录实现并显示回退原因。未知版本、其它操作系统和 Web 部署尚未验收；内部接口变化或被锁定时，对应优化停用。
+已适配 **Windows 桌面版 DSH 0.2.2-rc.5、0.3.0-rc.1、0.3.0-rc.2、0.3.0-rc.3 和 0.3.0-rc.4**，并在同版本 Windows 网页版（`dsh web`）上实测可用。RC4 首屏加载、聊天插槽与卸载还原已用真实 RC4 宿主服务集成验证；网页版 rc.4 实测设置面板、首屏消息预算（`opening.limited` 生效）与快照路由正常，历史目录回退原生；RC3 按同一接口启用；RC2 起回合目录状态由 sessionData 持有，历史加速依赖的旧式 registrations/buildCell/restore 接口已移除，因此长流在 RC1–RC4 保留原生目录实现并显示回退原因。未知版本、其它操作系统尚未验收；内部接口变化或被锁定时，对应优化停用。
 
 ## 安装
 
-从轻舟（`dsh-qingzhou`）迁移时，先完全退出 DSH。桌面 `desktop` profile 由 DSH Electron 独占，不能使用 `dsh plugin --profile desktop` 管理；请通过桌面应用内的插件入口完成迁移：
+### 网页版与其他 CLI 管理的 profile
+
+全局 CLI 安装 rc.4 后，用 `dsh plugin --profile web add <本地 tgz 路径>` 安装下载的本地安装包（示例）：
+
+```powershell
+dsh plugin --profile web add "dsh-longflow@file:C:/你的下载目录/dsh-longflow-1.2.0.tgz"
+```
+
+随后重启网页版服务，打开 `浏览器访问地址 → 设置 → 长流` 确认插件面板即可。桌面 `desktop` profile 由 DSH Electron 独占，不能直接用 `dsh plugin --profile desktop` 管理；请在桌面应用内通过 **插件 → 添加插件** 选择下载的本地安装包，或使用桌面随包 CLI 中的插件管理入口。
+
+### 桌面版
 
 1. 启动 DSH，打开 **插件 → 添加插件**（或插件市场中的添加入口）。
-2. 移除旧的 `dsh-qingzhou`。
-3. 从 [v1.1.7 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.7) 下载 `dsh-longflow-1.1.7.tgz`，在添加插件界面选择这个本地文件。
-4. 安装完成后重启 DSH，进入 **设置 → 长流**。
+2. 从 [v1.2.0 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.2.0) 下载 `dsh-longflow-1.2.0.tgz`，在添加插件界面选择这个本地文件。
+3. 安装完成后重启 DSH，进入 **设置 → 长流**。
 
-插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。不要同时加载 `dsh-qingzhou` 和 `dsh-longflow`，否则会出现重复注册。移除旧插件不会删除设置或快照：它们仍保留于 `.dsh/qingzhou/settings.json` 与 `DSH-Qingzhou/snapshots`。
+插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。
 
-卸载长流时，在 DSH 的插件管理界面移除 `dsh-longflow`；`dsh plugin --profile desktop` 仅适用于由 CLI 管理的其它 profile。
+卸载长流时，在 DSH 的插件管理界面移除 `dsh-longflow`（网页版用 `dsh plugin --profile web remove dsh-longflow`）。卸载不会删除你的设置或快照：它们保留于 `.dsh/longflow/settings.json` 与 `DSH-Longflow/snapshots`。
 
 ## 功能
 
@@ -44,9 +53,11 @@ Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping,
 
 ## 给快照安个新家
 
-在设置页填写完整路径，例如 `D:/DSH-Qingzhou/snapshots`，点击 **保存目录**。保存后立即影响后续新快照，重启继续使用；留空或点击 **恢复默认** 可以回到默认位置。失败时保留原设置。
+长流 1.2.0 起默认使用 `DSH-Longflow/snapshots` 与 `.dsh/longflow/settings.json`。旧版本 1.1.x 留下的设置与快照目录不会自动搬移或删除；如需沿用旧快照，请在面板中把新快照目录填为旧路径并保存，原文件保持原位。
 
-Windows 默认目录位于**插件所在盘根目录**下的 `DSH-Qingzhou/snapshots`，例如插件安装在 D 盘时为 `D:/DSH-Qingzhou/snapshots`。插件装在系统盘时，默认目录也在系统盘；希望减轻系统盘占用，请指定其它可写盘。以面板显示的实际目录为准。
+在设置页填写完整路径，例如 `D:/DSH-Longflow/snapshots`，点击 **保存目录**。保存后立即影响后续新快照，重启继续使用；留空或点击 **恢复默认** 可以回到默认位置。失败时保留原设置。
+
+Windows 默认目录位于**插件所在盘根目录**下的 `DSH-Longflow/snapshots`，例如插件安装在 D 盘时为 `D:/DSH-Longflow/snapshots`。插件装在系统盘时，默认目录也在系统盘；希望减轻系统盘占用，请指定其它可写盘。以面板显示的实际目录为准。
 
 ![1.1.1 快照目录设置](assets/snapshot-directory.png)
 
@@ -56,7 +67,7 @@ Windows 默认目录位于**插件所在盘根目录**下的 `DSH-Qingzhou/snaps
 
 ## 数据与边界
 
-- 设置保存于用户主目录的 `.dsh/qingzhou/settings.json`；修改前保留只读备份。自定义目录会在本机面板中显示。
+- 设置保存于用户主目录的 `.dsh/longflow/settings.json`；修改前保留只读备份。自定义目录会在本机面板中显示。
 - 插件不上传数据、不增加遥测、不发送模型请求。诊断复制不包含对话正文、账号、路径或容量扫描详情。
 - 长流保留原生外层节点和已加载事件，不是完整列表虚拟化；首次打开仍由宿主解码日志，实时事件树和会话日志增长仍由宿主管理。
 - 容量扫描仅统计面板列出的目录，不代表整块硬盘或全部 DSH 数据，也不执行清理。

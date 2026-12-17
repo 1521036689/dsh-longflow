@@ -91,23 +91,23 @@ test('首次读取永久无响应时有界报错并可重试，不永久禁用�
   try {
     ui.expire(); await flush();
     assert.match(text(ui.render()), /超时/);
-    const retry = find(ui.render(), node => node.props.id === 'qz-retry');
+    const retry = find(ui.render(), node => node.props.id === 'lf-retry');
     assert.ok(retry); assert.equal(retry.props.disabled, false);
     const retrying = retry.props.onClick();
     await ui.reply(ui.pending.shift(), data()); await retrying;
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-directory').props.disabled, false);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-directory').props.disabled, false);
   } finally { ui.close(); }
 });
 
 test('保存请求永久无响应时释放忙状态并提示先核对实际结果', async () => {
   const ui = await panel();
   try {
-    const saving = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const saving = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     const stalled = ui.pending.shift();
     assert.ok(stalled.options.signal, 'POST也必须可取消');
     ui.expire(); await saving;
     assert.match(text(ui.render()), /超时/);
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-directory').props.disabled, false);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-directory').props.disabled, false);
     assert.equal(stalled.aborted, true);
   } finally { ui.close(); }
 });
@@ -117,14 +117,14 @@ test('启动读取先完成不应作废面板首次读取', async () => {
   try {
     await ui.reply(ui.initial, data());
     await ui.reply(ui.firstPanel, data());
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-directory').props.disabled, false);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-directory').props.disabled, false);
   } finally { ui.close(); }
 });
 
 for (const version of ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']) test(version + '聊天接口通过适配门并保留350px', async () => {
   const original = () => null; const entry = { component: original };
   const ui = await panel({ version, entries: { 'conversation.chat.node': [entry] } });
-  try { assert.notEqual(entry.component, original); assert.equal(find(ui.render(), node => node.props.id === 'qz-overscan').props.value, 350); }
+  try { assert.notEqual(entry.component, original); assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 350); }
   finally { ui.close(); }
   assert.equal(entry.component, original, '卸载必须还原原生组件');
 });
@@ -141,7 +141,7 @@ test('首次缺接口后重新启用已适配宿主，撤销旧告警且保留35
     assert.notEqual(flow.component, NativeFlow);
     assert.match(text(ui.render()), /轻量呈现已开启/);
     assert.equal(find(ui.render(), node => node.props.role === 'alert'), undefined, '成功重新启用后不能继续显示前一次告警');
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-overscan').props.value, 350);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 350);
   } finally { ui.close(); }
   assert.equal(node.component, NativeNode); assert.equal(flow.component, NativeFlow);
 });
@@ -168,20 +168,20 @@ test('停用手动折叠后不继续提示无关的折叠插槽故障', async ()
   const entries = { 'conversation.chat.flow': [Object.freeze({ component() {} })] };
   const ui = await panel({ entries });
   try {
-    const saving = find(ui.render(), node => node.props.id === 'qz-ended-fold').props.onChange(false);
+    const saving = find(ui.render(), node => node.props.id === 'lf-ended-fold').props.onChange(false);
     await ui.reply(ui.pending.shift(), data({ manualFold: false })); await saving;
     assert.equal(find(ui.render(), node => node.props.role === 'alert'), undefined);
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-overscan').props.value, 350);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 350);
   } finally { ui.close(); }
 });
 
 test('启动设置请求迟到时不能撤销面板已保存的开关', async () => {
   const ui = await panel({ deferInitial: true });
   try {
-    const save = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const save = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     await ui.reply(ui.pending.shift(), data({ enabled: false })); await save;
     await ui.reply(ui.initial, data({ enabled: true }));
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, false, '后台启动请求不能覆盖用户刚保存的选择');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false, '后台启动请求不能覆盖用户刚保存的选择');
   } finally { ui.close(); }
 });
 
@@ -191,11 +191,11 @@ test('面板读取未完成时合并轮询，慢响应可生效且结束后恢�
     ui.poll(); ui.poll(); ui.poll();
     assert.equal(ui.pending.length, 1, '上一轮读取未返回时不能继续堆积请求或使它过期');
     await ui.reply(ui.pending.shift(), data({ enabled: false }));
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, false, '跨越轮询周期的有效响应仍应更新面板');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false, '跨越轮询周期的有效响应仍应更新面板');
     ui.poll();
     assert.equal(ui.pending.length, 1, '前一次完成后应允许正常轮询');
     await ui.reply(ui.pending.shift(), data({ enabled: true }));
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, true);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, true);
   } finally { ui.close(); }
 });
 
@@ -211,7 +211,7 @@ test('离开设置页取消未完成读取；StrictMode重挂时旧结束不能�
     ui.poll();
     assert.equal(ui.pending.length, 0, '旧请求的finally不能把新读取误标为已完成');
     await ui.reply(current, data({ enabled: false }));
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, false);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false);
     ui.poll(); const leaving = ui.pending.shift();
     ui.unmount();
     assert.equal(leaving.aborted, true);
@@ -223,7 +223,7 @@ test('插件卸载取消启动读取，面板关闭仍允许已提交保存正�
   const ui = await panel({ deferInitial: true });
   const initial = ui.initial;
   try {
-    const saving = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const saving = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     const post = ui.pending.shift();
     ui.unmount();
     assert.equal(post.aborted, false, '已提交保存必须跨设置页关闭继续完成');
@@ -239,7 +239,7 @@ test('保存作废悬挂读取后，成功或失败都能继续读取当前面�
     const ui = await panel();
     try {
       ui.poll(); const stale = ui.pending.shift();
-      const saving = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+      const saving = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
       const post = ui.pending.shift();
       await ui.reply(post, ok ? data({ enabled: false }) : { error: 'save denied' }, ok); await saving;
       ui.poll(); const fresh = ui.pending.shift();
@@ -247,7 +247,7 @@ test('保存作废悬挂读取后，成功或失败都能继续读取当前面�
       assert.equal(stale.aborted, true, '不再会被采用的读取应取消');
       await ui.reply(fresh, { ...data({ enabled: !ok }), snapshots: { active: true, target: 'D:/fresh-after-save' } });
       assert.ok(text(ui.render()).includes('D:/fresh-after-save'));
-      assert.equal(find(ui.render(), node => node.props.id === 'qz-overscan').props.value, 350);
+      assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 350);
       if (!ok) assert.match(text(ui.render()), /save denied/, '重新读取仍保留保存失败的反馈');
     } finally { ui.close(); }
   });
@@ -284,7 +284,7 @@ test('同一客户端同时挂载面板时，等值偏好读取不让较慢面�
       const marker = 'D:/round-' + round;
       const result = { ...data(), snapshots: { active: true, target: marker } };
       await ui.reply(first, result); await ui.reply(second, result);
-      assert.equal(find(other.render(), node => node.props.id === 'qz-render').props.disabled, false, '较慢的有效GET也必须完成首次加载');
+      assert.equal(find(other.render(), node => node.props.id === 'lf-render').props.disabled, false, '较慢的有效GET也必须完成首次加载');
       assert.match(text(other.render()), new RegExp('D:/round-' + round), '连续轮询不能永远丢弃第二面板的结果');
     }
   } finally { ui.close(); }
@@ -298,7 +298,7 @@ test('其它面板已读取不同的新偏好后，先发后到的旧读取仍�
     other.poll(); const current = ui.pending.shift();
     await ui.reply(current, data({ enabled: false }));
     await ui.reply(stale, data({ enabled: true }));
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, false, '不能为读取并存而放过不同版本的旧偏好');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false, '不能为读取并存而放过不同版本的旧偏好');
   } finally { ui.close(); }
 });
 
@@ -307,13 +307,13 @@ test('仅保存目录也必须使另一面板已发起的旧读取过期', async
   try {
     const other = ui.mountAdditional(); await ui.reply(ui.pending.shift(), data());
     other.poll(); const stale = ui.pending.shift();
-    find(ui.render(), node => node.props.id === 'qz-directory').props.onChange({ target: { value: 'D:/new-place' } });
+    find(ui.render(), node => node.props.id === 'lf-directory').props.onChange({ target: { value: 'D:/new-place' } });
     const saving = find(ui.render(), node => node.type === 'form').props.onSubmit({ preventDefault() {} });
     await ui.reply(ui.pending.shift(), data({ snapshotDirectory: 'D:/new-place' })); await saving;
     await ui.reply(stale, { ...data(), snapshots: { active: true, target: 'D:/stale-marker' } });
     assert.doesNotMatch(text(other.render()), /D:\/stale-marker/, '非渲染设置的保存同样需要拒绝迟到读取');
     other.poll(); await ui.reply(ui.pending.shift(), data({ snapshotDirectory: 'D:/new-place' }));
-    assert.equal(find(other.render(), node => node.props.id === 'qz-directory').props.value, 'D:/new-place');
+    assert.equal(find(other.render(), node => node.props.id === 'lf-directory').props.value, 'D:/new-place');
   } finally { ui.close(); }
 });
 
@@ -334,52 +334,52 @@ test('慢读取失败后释放轮询，重试成功会撤销读取告警', async
 test('手动折叠开关可独立保存，不修改用户预加载档位', async () => {
   const ui = await panel();
   try {
-    const toggle = find(ui.render(), node => node.props.id === 'qz-ended-fold');
+    const toggle = find(ui.render(), node => node.props.id === 'lf-ended-fold');
     assert.ok(toggle, '设置页应提供异常回合手动折叠开关');
     const saving = toggle.props.onChange(false);
     assert.deepEqual(JSON.parse(ui.pending[0].options.body), { manualFold: false });
     await ui.reply(ui.pending.shift(), data({ manualFold: false })); await saving;
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-ended-fold').props.checked, false);
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-overscan').props.value, 350);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-ended-fold').props.checked, false);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 350);
   } finally { ui.close(); }
 });
 
 test('离开面板后完成的保存仍更新当前聊天，插件卸载后迟到结果不重新启用', async () => {
   const ui = await panel();
   try {
-    const saving = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const saving = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     ui.unmount();
     await ui.reply(ui.pending.shift(), data({ enabled: false })); await saving;
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, false, '面板退出不能阻止已保存设置应用到当前聊天');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false, '面板退出不能阻止已保存设置应用到当前聊天');
   } finally { ui.close(); }
   const disposed = await panel();
-  const saving = find(disposed.render(), node => node.props.id === 'qz-render').props.onChange(true);
+  const saving = find(disposed.render(), node => node.props.id === 'lf-render').props.onChange(true);
   disposed.close();
   await disposed.reply(disposed.pending.shift(), data({ enabled: true })); await saving;
-  assert.equal(find(disposed.render(), node => node.props.id === 'qz-render').props.checked, false, '卸载后的迟到保存不能重新启用消息休眠');
+  assert.equal(find(disposed.render(), node => node.props.id === 'lf-render').props.checked, false, '卸载后的迟到保存不能重新启用消息休眠');
 });
 
 test('跨面板保存按用户提交顺序发送，旧面板成功不能撤销新面板选择', async () => {
   const ui = await panel();
   try {
-    const first = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const first = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     await flush(); const oldSave = ui.pending.shift();
     ui.remount(); await ui.reply(ui.pending.shift(), data({ enabled: false }));
-    const second = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(true);
+    const second = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(true);
     await flush();
     assert.equal(ui.pending.length, 0, '前一次设置请求完成前不应发送下一次POST');
     await ui.reply(oldSave, data({ enabled: false })); await first; await flush();
     const newSave = ui.pending.shift();
     assert.equal(JSON.parse(newSave.options.body).enabled, true);
     await ui.reply(newSave, data({ enabled: true })); await second;
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, true);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, true);
   } finally { ui.close(); }
 });
 
 test('保存失败的反馈不被正常轮询抹去', async () => {
   const ui = await panel();
   try {
-    const toggle = find(ui.render(), node => node.props.id === 'qz-render');
+    const toggle = find(ui.render(), node => node.props.id === 'lf-render');
     const save = toggle.props.onChange(false);
     await ui.reply(ui.pending.shift(), { error: 'directory permission denied' }, false); await save;
     assert.match(text(ui.render()), /directory permission denied/);
@@ -391,27 +391,27 @@ test('保存失败的反馈不被正常轮询抹去', async () => {
 test('旧面板保存失败后仍发送新面板排队的设置', async () => {
   const ui = await panel();
   try {
-    const first = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const first = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     const oldSave = ui.pending.shift();
     ui.remount(); await ui.reply(ui.pending.shift(), data());
-    const second = find(ui.render(), node => node.props.id === 'qz-overscan').props.onChange({ target: { value: '1600' } });
+    const second = find(ui.render(), node => node.props.id === 'lf-overscan').props.onChange({ target: { value: '1600' } });
     await flush();
     assert.equal(ui.pending.length, 0);
     await ui.reply(oldSave, { error: 'permission denied' }, false); await first; await flush();
     const newSave = ui.pending.shift();
     assert.deepEqual(JSON.parse(newSave.options.body), { overscan: 1600 });
     await ui.reply(newSave, data({ overscan: 1600 })); await second;
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-overscan').props.value, 1600);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 1600);
   } finally { ui.close(); }
 });
 
 test('插件卸载后不发送尚未开始的排队设置', async () => {
   const ui = await panel();
   try {
-    const first = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const first = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     const oldSave = ui.pending.shift();
     ui.remount(); await ui.reply(ui.pending.shift(), data());
-    const second = find(ui.render(), node => node.props.id === 'qz-overscan').props.onChange({ target: { value: '1600' } });
+    const second = find(ui.render(), node => node.props.id === 'lf-overscan').props.onChange({ target: { value: '1600' } });
     await flush(); ui.close();
     await ui.reply(oldSave, data({ enabled: false })); await Promise.all([first, second]);
     assert.equal(ui.pending.length, 0, '卸载后的排队设置不得继续写入宿主');
@@ -421,26 +421,26 @@ test('插件卸载后不发送尚未开始的排队设置', async () => {
 test('新面板的旧读取响应不能覆盖离开面板后完成的保存', async () => {
   const ui = await panel();
   try {
-    const saving = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const saving = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     const oldSave = ui.pending.shift();
     ui.remount(); const staleRead = ui.pending.shift();
     await ui.reply(oldSave, data({ enabled: false })); await saving;
     await ui.reply(staleRead, data({ enabled: true }));
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, false, '旧GET不得撤销另一面板刚完成的写入');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false, '旧GET不得撤销另一面板刚完成的写入');
   } finally { ui.close(); }
 });
 
 test('新面板的迟到扫描响应不能撤销另一面板已保存的偏好', async () => {
   const ui = await panel();
   try {
-    const saving = find(ui.render(), node => node.props.id === 'qz-render').props.onChange(false);
+    const saving = find(ui.render(), node => node.props.id === 'lf-render').props.onChange(false);
     const oldSave = ui.pending.shift();
     ui.remount(); await ui.reply(ui.pending.shift(), data());
     const scanning = find(ui.render(), node => node.type === 'button' && text(node) === '扫描用量').props.onClick();
     const staleScan = ui.pending.shift();
     await ui.reply(oldSave, data({ enabled: false })); await saving;
     await ui.reply(staleScan, { ...data(), scanning: true }); await scanning;
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, false, '扫描返回的旧设置不得撤销刚完成的保存');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false, '扫描返回的旧设置不得撤销刚完成的保存');
   } finally { ui.close(); }
 });
 
@@ -448,31 +448,31 @@ test('保存前发起的轮询迟到时不能覆盖已提交设置', async () =>
   const ui = await panel();
   try {
     ui.poll(); const stale = ui.pending.shift();
-    const toggle = find(ui.render(), node => node.props.id === 'qz-render');
+    const toggle = find(ui.render(), node => node.props.id === 'lf-render');
     const save = toggle.props.onChange(false);
     await ui.reply(ui.pending.shift(), data({ enabled: false })); await save;
     await ui.reply(stale, data({ enabled: true }));
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-render').props.checked, false);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false);
   } finally { ui.close(); }
 });
 
 test('目录草稿跨轮询保留，保存标准化回填与恢复默认均有明确反馈', async () => {
   const ui = await panel();
   try {
-    const input = find(ui.render(), node => node.props.id === 'qz-directory');
+    const input = find(ui.render(), node => node.props.id === 'lf-directory');
     assert.ok(input, '应提供带标签的目录输入');
     input.props.onChange({ target: { value: ' D:/我的快照 ' } });
     ui.poll(); await ui.reply(ui.pending.shift(), data());
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-directory').props.value, ' D:/我的快照 ');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-directory').props.value, ' D:/我的快照 ');
     const save = find(ui.render(), node => node.type === 'form').props.onSubmit({ preventDefault() {} });
     assert.equal(JSON.parse(ui.pending[0].options.body).snapshotDirectory, ' D:/我的快照 ');
     await ui.reply(ui.pending.shift(), data({ snapshotDirectory: 'D:/我的快照' })); await save;
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-directory').props.value, 'D:/我的快照');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-directory').props.value, 'D:/我的快照');
     assert.match(text(ui.render()), /目录已保存/);
-    const reset = find(ui.render(), node => node.props.id === 'qz-directory-reset').props.onClick();
+    const reset = find(ui.render(), node => node.props.id === 'lf-directory-reset').props.onClick();
     assert.equal(JSON.parse(ui.pending[0].options.body).snapshotDirectory, '');
     await ui.reply(ui.pending.shift(), data()); await reset;
-    assert.equal(find(ui.render(), node => node.props.id === 'qz-directory').props.value, '');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-directory').props.value, '');
     assert.match(text(ui.render()), /已恢复默认目录/);
   } finally { ui.close(); }
 });

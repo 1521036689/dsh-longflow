@@ -35,7 +35,7 @@ test('RC 宿主(' + EXPECTED + ')启用首屏预算、保留用户偏好并明�
   assert.equal(registry.buildCell, undefined);
   assert.equal(registry.restore, undefined);
   const acquire = registry.acquire; const register = data.register;
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qz-rc2-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lf-rc2-'));
   const savedArgv = process.argv[1];
   let dispose;
   const routes = new Map(); const events = new Map(); const seen = [];
@@ -47,8 +47,8 @@ test('RC 宿主(' + EXPECTED + ')启用首屏预算、保留用户偏好并明�
     webServer: { register(route) { routes.set(route.path, route.handler); return () => routes.delete(route.path); } },
   };
   try {
-    await fs.mkdir(path.join(root, 'qingzhou'));
-    const file = path.join(root, 'qingzhou/settings.json');
+    await fs.mkdir(path.join(root, 'longflow'));
+    const file = path.join(root, 'longflow/settings.json');
     const settings = JSON.stringify({ snapshotEnabled: false, initialMessages: 24, overscan: 350 });
     await fs.writeFile(file, settings);
     process.argv[1] = path.join(ROOT, 'lib/bin.js');

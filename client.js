@@ -252,7 +252,7 @@ function createEndedFoldComponents(React, preferences) {
   const Context = createContext(null);
   const idle = () => () => {}; const empty = () => undefined;
   function wrapFlow(Original) {
-    function QingzhouEndedFlow(props) {
+    function LongflowEndedFlow(props) {
       useSyncExternalStore(preferences.subscribe, preferences.getSnapshot, preferences.getSnapshot);
       const nodeStore = props.useChat(snapshot => snapshot.nodes);
       const store = useMemo(() => createEndedFoldStore(), [nodeStore]);
@@ -286,13 +286,13 @@ function createEndedFoldComponents(React, preferences) {
       return h(Context.Provider, { value: context }, h(Original, { ...props, useGroupAction, usePresentation,
         ...(active ? { deferCollapse: false } : {}) }));
     }
-    return function QingzhouEndedFlowGate(props) {
+    return function LongflowEndedFlowGate(props) {
       return h(typeof props?.useChat === 'function' && typeof props?.useGroupAction === 'function'
-        ? QingzhouEndedFlow : Original, props);
+        ? LongflowEndedFlow : Original, props);
     };
   }
   function wrapControl(Original) {
-    function QingzhouEndedControl(props) {
+    function LongflowEndedControl(props) {
       const context = useContext(Context);
       const store = context?.store;
       const source = useMemo(() => context?.active ? context.nodeStore.processSource(props.node.key) : null,
@@ -310,22 +310,22 @@ function createEndedFoldComponents(React, preferences) {
       }, [store, info?.turn, info?.generation, info?.label]);
       if (!context?.active || !info) return h(Original, props);
       const collapsed = store.collapsed(info.turn);
-      return h('div', { className: 'qz-ended-control', role: 'group', 'aria-label': '已结束回合的过程', 'data-qz-ended-turn': info.turn },
-        h('span', { className: 'qz-ended-label' }, h(Original, props)),
-        h('button', { className: 'qz-ended-toggle', type: 'button', 'aria-expanded': !collapsed,
+      return h('div', { className: 'lf-ended-control', role: 'group', 'aria-label': '已结束回合的过程', 'data-lf-ended-turn': info.turn },
+        h('span', { className: 'lf-ended-label' }, h(Original, props)),
+        h('button', { className: 'lf-ended-toggle', type: 'button', 'aria-expanded': !collapsed,
           'aria-label': (collapsed ? '展开' : '收起') + '第' + info.turn + '回合的过程',
           onClick: event => { event.currentTarget.focus(); store.toggle(info.turn); } },
         h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', 'aria-hidden': true, 'data-open': !collapsed },
           h('path', { d: 'm4 6 4 4 4-4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' })),
         collapsed ? '展开过程' : '收起过程'));
     }
-    return function QingzhouEndedControlGate(props) {
+    return function LongflowEndedControlGate(props) {
       return h(props?.node?.kind === 'turn-process' && typeof props.node.key === 'string'
-        ? QingzhouEndedControl : Original, props);
+        ? LongflowEndedControl : Original, props);
     };
   }
   function wrapAssistant(Original) {
-    function QingzhouEndedAssistant(props) {
+    function LongflowEndedAssistant(props) {
       const context = useContext(Context);
       const active = context?.active === true;
       useSyncExternalStore(active ? context.store.subscribe : idle, active ? context.store.getSnapshot : empty,
@@ -342,15 +342,15 @@ function createEndedFoldComponents(React, preferences) {
       return h(Original, { ...props, turnProcess: { ...process, foldable: true, open: !collapsed,
         setOpen: open => { if (open) context.store.reveal(turn); else if (!context.store.collapsed(turn)) context.store.toggle(turn); } } });
     }
-    return function QingzhouEndedAssistantGate(props) {
-      return h(props?.node?.kind === 'assistant-step' ? QingzhouEndedAssistant : Original, props);
+    return function LongflowEndedAssistantGate(props) {
+      return h(props?.node?.kind === 'assistant-step' ? LongflowEndedAssistant : Original, props);
     };
   }
   return { wrapFlow, wrapControl, wrapAssistant };
 }
 
     const BASE = '/plugins/dsh-longflow';
-    const VERSION = '1.1.7';
+    const VERSION = '1.2.0';
     let enabled = false;
     let manualFold = false;
     let overscan = 900;
@@ -459,7 +459,7 @@ function createEndedFoldComponents(React, preferences) {
     function makeBoundary(Original) {
       const EndedControl = endedFold?.wrapControl(Original);
       const EndedAssistant = endedFold?.wrapAssistant(Original);
-      function QingzhouMessage(props) {
+      function LongflowMessage(props) {
         useSyncExternalStore(subscribe, () => revision, () => revision);
         const ref = useRef(null);
         const height = useRef(0);
@@ -490,7 +490,7 @@ function createEndedFoldComponents(React, preferences) {
           });
         }, [allowed, overscan]);
         return h('div', {
-          ref, className: 'qz-message', 'data-qz-state': sleeping ? 'sleep' : 'awake',
+          ref, className: 'lf-message', 'data-lf-state': sleeping ? 'sleep' : 'awake',
           style: sleeping ? { height: height.current + 'px' } : undefined,
           tabIndex: sleeping ? 0 : -1,
           'aria-label': sleeping ? '历史内容，滚动到此处自动加载' : undefined,
@@ -498,10 +498,10 @@ function createEndedFoldComponents(React, preferences) {
         }, sleeping ? null : h(EndedControl && props.node?.kind === 'turn-process' ? EndedControl
           : EndedAssistant && props.node?.kind === 'assistant-step' ? EndedAssistant : Original, props));
       }
-      QingzhouMessage.displayName = 'QingzhouMessage';
-      return QingzhouMessage;
+      LongflowMessage.displayName = 'LongflowMessage';
+      return LongflowMessage;
     }
-    const CSS = ".qz-panel{--qz-accent:#74d7c0;--qz-text:var(--text-primary,#e7eceb);--qz-muted:var(--text-secondary,#a4b0af);--qz-line:var(--border-color,rgba(152,175,172,.2));color:var(--qz-text);font-family:inherit;box-sizing:border-box;width:100%;max-width:980px;padding:38px 40px 30px;margin:0 auto;font-size:14px;line-height:1.65}\n.qz-ended-control{display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:44px;color:var(--text-secondary,#a4b0af);font:inherit;font-size:13px}.qz-ended-label{overflow-wrap:anywhere}.qz-ended-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--border-color,rgba(152,175,172,.2));border-radius:7px;background:transparent;color:var(--text-primary,#e7eceb);font:inherit;font-size:13px;cursor:pointer}.qz-ended-toggle:hover{background:rgba(116,215,192,.1)}.qz-ended-toggle:focus-visible{outline:2px solid #74d7c0;outline-offset:3px}.qz-ended-toggle svg[data-open=true]{transform:rotate(180deg)}body:not([data-ds-dark-theme]) .qz-ended-control{color:var(--text-secondary,#586b64)}body:not([data-ds-dark-theme]) .qz-ended-toggle{color:var(--text-primary,#203831)}body:not([data-ds-dark-theme]) .qz-ended-toggle:focus-visible{outline-color:#287b67}\n.qz-panel *{box-sizing:border-box}.qz-panel h1,.qz-panel h2,.qz-panel p{margin:0}.qz-panel button{font-family:inherit;cursor:pointer}.qz-panel button:disabled{cursor:default;opacity:.5}.qz-panel[aria-busy=true] button:disabled{cursor:progress}.qz-panel button:focus-visible,.qz-message:focus-visible{outline:2px solid var(--qz-accent,#74d7c0);outline-offset:4px}.qz-load-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;color:var(--qz-muted);font-size:13px}\n.qz-heading{display:flex;gap:18px;align-items:center;margin-bottom:32px}.qz-mark{width:56px;height:56px;color:var(--qz-accent);flex-shrink:0}.qz-mark svg{width:100%;height:100%}.qz-eyebrow{color:var(--qz-muted);font-size:12px;letter-spacing:.12em}.qz-heading h1{font-size:32px;line-height:1.35;letter-spacing:.12em;font-weight:650}.qz-heading p{color:var(--qz-muted);margin-top:4px}.qz-version{margin-left:auto;color:var(--qz-muted);font-size:12px;font-variant-numeric:tabular-nums}\n.qz-hero{border:1px solid var(--qz-line);border-top:2px solid var(--qz-accent);border-radius:12px;background:rgba(116,215,192,.045);padding:24px 26px 22px}.qz-hero-top{display:flex;align-items:center;justify-content:space-between;gap:15px}.qz-status{display:flex;align-items:center;gap:9px;font-weight:550}.qz-status i{height:7px;width:7px;background:#8c9795;border-radius:50%}.qz-status i[data-active=true]{background:var(--qz-accent)}\n.qz-switch{width:46px;min-width:46px;height:28px;padding:3px;border:1px solid var(--qz-line);border-radius:20px;background:transparent;display:flex;align-items:center}.qz-switch>span{width:20px;height:20px;border-radius:50%;background:#a4b0af;display:block;transform:translateX(0);transition:transform .16s ease}.qz-switch[aria-checked=true]{background:var(--qz-accent);border-color:var(--qz-accent)}.qz-switch[aria-checked=true]>span{background:#123b31;transform:translateX(17px)}\n.qz-reading{margin:22px 0 16px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.qz-reading strong{font-size:48px;line-height:1.1;letter-spacing:-.04em;font-weight:500;font-variant-numeric:tabular-nums;color:var(--qz-accent)}.qz-reading small{margin-left:auto;font-size:12px;color:var(--qz-muted);font-variant-numeric:tabular-nums}.qz-hero p{color:var(--qz-muted)}.qz-hero-actions{display:flex;align-items:center;gap:14px;margin-top:20px;flex-wrap:wrap}.qz-hero-actions>span{font-size:12px;color:var(--qz-muted)}\n.qz-button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 14px;white-space:nowrap;border-radius:6px;border:1px solid var(--qz-line);background:transparent;color:var(--qz-text);font-size:13px;transition:background .15s ease}.qz-button:hover:not(:disabled){background:rgba(116,215,192,.1);border-color:#609e91}\n.qz-storage{padding:32px 0 28px;border-bottom:1px solid var(--qz-line)}.qz-section-top{display:flex;align-items:center;justify-content:space-between;gap:20px}.qz-section-top h2{font-size:17px;font-weight:550;letter-spacing:.025em}.qz-section-top p{color:var(--qz-muted);font-size:12px;margin-top:4px}.qz-total{font-size:30px;font-variant-numeric:tabular-nums;letter-spacing:-.025em;margin-top:21px;line-height:1.3}.qz-total>span{font-size:12px;color:var(--qz-muted);letter-spacing:normal;margin-left:12px}.qz-bar{height:9px;display:flex;gap:3px;overflow:hidden;border-radius:5px;margin:17px 0 21px;background:rgba(136,159,154,.1)}.qz-bar>span{min-width:0;height:100%}.qz-bar .qz-empty-bar{width:30%;background:rgba(116,215,192,.16)}\n.qz-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px}.qz-category{display:grid;grid-template-columns:8px 1fr;align-items:center;gap:2px 7px;font-size:12px}.qz-dot{height:6px;width:6px;border-radius:2px}.qz-category strong{grid-column:2;font-weight:550;font-size:15px;font-variant-numeric:tabular-nums}.qz-category small{grid-column:2;font-size:11px;color:var(--qz-muted)}\n.qz-snapshot{padding:27px 0 24px}.qz-destination{display:flex;gap:12px;margin:18px 0 8px;align-items:center;flex-wrap:wrap}.qz-destination>span{font-size:11px;color:var(--qz-accent);padding:2px 8px;border:1px solid var(--qz-line);border-radius:4px}.qz-destination code{font-size:12px;overflow-wrap:anywhere;color:var(--qz-muted)}.qz-muted{color:var(--qz-muted);font-size:12px}.qz-footer{border-top:1px solid var(--qz-line);padding-top:20px;color:var(--qz-muted);font-size:12px}.qz-footer>span{color:var(--qz-text);font-weight:500}.qz-footer p{max-width:650px;margin-top:5px}.qz-alert{padding:12px 15px;margin-bottom:18px;border:1px solid #a98850;border-radius:6px;color:#e7c996;font-size:13px;overflow-wrap:anywhere}.qz-message{min-width:0;display:flow-root}.qz-message[data-qz-state=sleep]{overflow:hidden}\n.qz-directory-form{margin:18px 0 12px;display:grid;gap:9px;min-width:0}.qz-directory-form label{font-size:13px;font-weight:550}.qz-directory-form input{font:inherit;font-size:13px;line-height:1.5;color:var(--qz-text);background:transparent;border:1px solid var(--qz-line);border-radius:6px;min-width:0;width:100%;min-height:44px;padding:10px 12px}.qz-directory-form input:focus-visible{outline:2px solid var(--qz-accent);outline-offset:3px}.qz-directory-form input[aria-invalid=true]{border-color:#be7f69}.qz-directory-actions{display:flex;gap:10px;flex-wrap:wrap}.qz-directory-actions .qz-button{min-height:44px}.qz-directory-error{font-size:12px;color:#edb09b;overflow-wrap:anywhere}body:not([data-ds-dark-theme]) .qz-directory-error{color:#963f25}.qz-directory-form #qz-directory-feedback{min-height:20px}\n.qz-history{padding:24px 0 28px;border-top:1px solid var(--qz-line)}.qz-history>.qz-muted{margin-top:12px}.qz-history-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}.qz-history-actions select{font:inherit;color:var(--qz-text);background:var(--background-secondary,#172b27);border:1px solid var(--qz-line);border-radius:6px;padding:7px 10px;min-height:40px}.qz-history-list{max-height:330px;overflow:auto;border-block:1px solid var(--qz-line);padding:6px 0}.qz-history-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--qz-line)}.qz-history-row:last-child{border-bottom:0}.qz-history-row input{width:18px;height:18px;accent-color:var(--qz-accent);flex-shrink:0}.qz-history-row>span{min-width:0;flex:1}.qz-history-row code{font-size:12px;overflow-wrap:anywhere}.qz-history-row small{display:block;font-size:11px;color:var(--qz-muted);overflow-wrap:anywhere}.qz-history-row strong{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}.qz-cleanup-confirm{border:1px solid #a98850;border-radius:8px;padding:14px 16px;margin-top:14px}.qz-cleanup-result{font-size:12px;margin-top:14px;overflow-wrap:anywhere}.qz-cleanup-result p{margin-top:5px}.qz-history button{min-height:40px}.qz-history input:focus-visible,.qz-history select:focus-visible{outline:2px solid var(--qz-accent);outline-offset:3px}\n@media(max-width:640px){.qz-panel{padding:22px 20px}.qz-heading{gap:12px;margin-bottom:23px}.qz-heading h1{font-size:28px}.qz-mark{width:46px;height:46px}.qz-hero{padding:20px}.qz-reading{gap:8px}.qz-reading strong{font-size:40px}.qz-reading small{width:100%;margin:2px 0 0}.qz-categories{grid-template-columns:repeat(2,minmax(0,1fr))}.qz-total>span{display:block;margin:6px 0 0}.qz-section-top{gap:12px}.qz-section-top h2{font-size:16px}}\n@media(prefers-reduced-motion:reduce){.qz-panel *{transition:none!important}}\nbody:not([data-ds-dark-theme]) .qz-panel{--qz-text:var(--text-primary,#203831);--qz-muted:var(--text-secondary,#586b64);--qz-accent:#287b67}\nbody:not([data-ds-dark-theme]) .qz-switch[aria-checked=true]>span{background:#fff}body:not([data-ds-dark-theme]) .qz-alert{color:#785316}\n.qz-tuning,.qz-diagnostics{padding:28px 0;border-bottom:1px solid var(--qz-line)}.qz-control-row{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:22px 0}.qz-control-row label{font-weight:550}.qz-control-row p{font-size:12px;color:var(--qz-muted);margin-top:3px}.qz-control-row select{font:inherit;font-size:13px;color:var(--qz-text);background:var(--background-secondary,#172b27);border:1px solid var(--qz-line);border-radius:6px;min-height:40px;min-width:138px;padding:6px 10px}.qz-control-row select:focus-visible,.qz-report:focus-visible{outline:2px solid var(--qz-accent);outline-offset:3px}.qz-sample{display:flex;gap:30px;flex-wrap:wrap;margin-top:18px;min-height:50px;align-items:center}.qz-sample strong{font-size:23px;font-weight:500;font-variant-numeric:tabular-nums}.qz-sample span{display:block;font-size:12px;color:var(--qz-muted)}.qz-report{font:12px/1.5 monospace;color:var(--qz-text);background:transparent;border:1px solid var(--qz-line);width:100%;min-height:170px;margin-top:15px;padding:10px;resize:vertical}body:not([data-ds-dark-theme]) .qz-control-row select{background:#f0f5f3}\n@media(max-width:640px){.qz-control-row{gap:12px;align-items:flex-start}.qz-control-row select{min-width:115px;max-width:46%;font-size:12px}.qz-sample{gap:16px}.qz-sample strong{font-size:21px}}\n";
+    const CSS = ".lf-panel{--lf-accent:#74d7c0;--lf-text:var(--text-primary,#e7eceb);--lf-muted:var(--text-secondary,#a4b0af);--lf-line:var(--border-color,rgba(152,175,172,.2));color:var(--lf-text);font-family:inherit;box-sizing:border-box;width:100%;max-width:980px;padding:38px 40px 30px;margin:0 auto;font-size:14px;line-height:1.65}\n.lf-ended-control{display:flex;align-items:center;gap:14px;flex-wrap:wrap;min-height:44px;color:var(--text-secondary,#a4b0af);font:inherit;font-size:13px}.lf-ended-label{overflow-wrap:anywhere}.lf-ended-toggle{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--border-color,rgba(152,175,172,.2));border-radius:7px;background:transparent;color:var(--text-primary,#e7eceb);font:inherit;font-size:13px;cursor:pointer}.lf-ended-toggle:hover{background:rgba(116,215,192,.1)}.lf-ended-toggle:focus-visible{outline:2px solid #74d7c0;outline-offset:3px}.lf-ended-toggle svg[data-open=true]{transform:rotate(180deg)}body:not([data-ds-dark-theme]) .lf-ended-control{color:var(--text-secondary,#586b64)}body:not([data-ds-dark-theme]) .lf-ended-toggle{color:var(--text-primary,#203831)}body:not([data-ds-dark-theme]) .lf-ended-toggle:focus-visible{outline-color:#287b67}\n.lf-panel *{box-sizing:border-box}.lf-panel h1,.lf-panel h2,.lf-panel p{margin:0}.lf-panel button{font-family:inherit;cursor:pointer}.lf-panel button:disabled{cursor:default;opacity:.5}.lf-panel[aria-busy=true] button:disabled{cursor:progress}.lf-panel button:focus-visible,.lf-message:focus-visible{outline:2px solid var(--lf-accent,#74d7c0);outline-offset:4px}.lf-load-status{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;color:var(--lf-muted);font-size:13px}\n.lf-heading{display:flex;gap:18px;align-items:center;margin-bottom:32px}.lf-mark{width:56px;height:56px;color:var(--lf-accent);flex-shrink:0}.lf-mark svg{width:100%;height:100%}.lf-eyebrow{color:var(--lf-muted);font-size:12px;letter-spacing:.12em}.lf-heading h1{font-size:32px;line-height:1.35;letter-spacing:.12em;font-weight:650}.lf-heading p{color:var(--lf-muted);margin-top:4px}.lf-version{margin-left:auto;color:var(--lf-muted);font-size:12px;font-variant-numeric:tabular-nums}\n.lf-hero{border:1px solid var(--lf-line);border-top:2px solid var(--lf-accent);border-radius:12px;background:rgba(116,215,192,.045);padding:24px 26px 22px}.lf-hero-top{display:flex;align-items:center;justify-content:space-between;gap:15px}.lf-status{display:flex;align-items:center;gap:9px;font-weight:550}.lf-status i{height:7px;width:7px;background:#8c9795;border-radius:50%}.lf-status i[data-active=true]{background:var(--lf-accent)}\n.lf-switch{width:46px;min-width:46px;height:28px;padding:3px;border:1px solid var(--lf-line);border-radius:20px;background:transparent;display:flex;align-items:center}.lf-switch>span{width:20px;height:20px;border-radius:50%;background:#a4b0af;display:block;transform:translateX(0);transition:transform .16s ease}.lf-switch[aria-checked=true]{background:var(--lf-accent);border-color:var(--lf-accent)}.lf-switch[aria-checked=true]>span{background:#123b31;transform:translateX(17px)}\n.lf-reading{margin:22px 0 16px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.lf-reading strong{font-size:48px;line-height:1.1;letter-spacing:-.04em;font-weight:500;font-variant-numeric:tabular-nums;color:var(--lf-accent)}.lf-reading small{margin-left:auto;font-size:12px;color:var(--lf-muted);font-variant-numeric:tabular-nums}.lf-hero p{color:var(--lf-muted)}.lf-hero-actions{display:flex;align-items:center;gap:14px;margin-top:20px;flex-wrap:wrap}.lf-hero-actions>span{font-size:12px;color:var(--lf-muted)}\n.lf-button{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 14px;white-space:nowrap;border-radius:6px;border:1px solid var(--lf-line);background:transparent;color:var(--lf-text);font-size:13px;transition:background .15s ease}.lf-button:hover:not(:disabled){background:rgba(116,215,192,.1);border-color:#609e91}\n.lf-storage{padding:32px 0 28px;border-bottom:1px solid var(--lf-line)}.lf-section-top{display:flex;align-items:center;justify-content:space-between;gap:20px}.lf-section-top h2{font-size:17px;font-weight:550;letter-spacing:.025em}.lf-section-top p{color:var(--lf-muted);font-size:12px;margin-top:4px}.lf-total{font-size:30px;font-variant-numeric:tabular-nums;letter-spacing:-.025em;margin-top:21px;line-height:1.3}.lf-total>span{font-size:12px;color:var(--lf-muted);letter-spacing:normal;margin-left:12px}.lf-bar{height:9px;display:flex;gap:3px;overflow:hidden;border-radius:5px;margin:17px 0 21px;background:rgba(136,159,154,.1)}.lf-bar>span{min-width:0;height:100%}.lf-bar .lf-empty-bar{width:30%;background:rgba(116,215,192,.16)}\n.lf-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 24px}.lf-category{display:grid;grid-template-columns:8px 1fr;align-items:center;gap:2px 7px;font-size:12px}.lf-dot{height:6px;width:6px;border-radius:2px}.lf-category strong{grid-column:2;font-weight:550;font-size:15px;font-variant-numeric:tabular-nums}.lf-category small{grid-column:2;font-size:11px;color:var(--lf-muted)}\n.lf-snapshot{padding:27px 0 24px}.lf-destination{display:flex;gap:12px;margin:18px 0 8px;align-items:center;flex-wrap:wrap}.lf-destination>span{font-size:11px;color:var(--lf-accent);padding:2px 8px;border:1px solid var(--lf-line);border-radius:4px}.lf-destination code{font-size:12px;overflow-wrap:anywhere;color:var(--lf-muted)}.lf-muted{color:var(--lf-muted);font-size:12px}.lf-footer{border-top:1px solid var(--lf-line);padding-top:20px;color:var(--lf-muted);font-size:12px}.lf-footer>span{color:var(--lf-text);font-weight:500}.lf-footer p{max-width:650px;margin-top:5px}.lf-alert{padding:12px 15px;margin-bottom:18px;border:1px solid #a98850;border-radius:6px;color:#e7c996;font-size:13px;overflow-wrap:anywhere}.lf-message{min-width:0;display:flow-root}.lf-message[data-lf-state=sleep]{overflow:hidden}\n.lf-directory-form{margin:18px 0 12px;display:grid;gap:9px;min-width:0}.lf-directory-form label{font-size:13px;font-weight:550}.lf-directory-form input{font:inherit;font-size:13px;line-height:1.5;color:var(--lf-text);background:transparent;border:1px solid var(--lf-line);border-radius:6px;min-width:0;width:100%;min-height:44px;padding:10px 12px}.lf-directory-form input:focus-visible{outline:2px solid var(--lf-accent);outline-offset:3px}.lf-directory-form input[aria-invalid=true]{border-color:#be7f69}.lf-directory-actions{display:flex;gap:10px;flex-wrap:wrap}.lf-directory-actions .lf-button{min-height:44px}.lf-directory-error{font-size:12px;color:#edb09b;overflow-wrap:anywhere}body:not([data-ds-dark-theme]) .lf-directory-error{color:#963f25}.lf-directory-form #lf-directory-feedback{min-height:20px}\n.lf-history{padding:24px 0 28px;border-top:1px solid var(--lf-line)}.lf-history>.lf-muted{margin-top:12px}.lf-history-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:16px 0}.lf-history-actions select{font:inherit;color:var(--lf-text);background:var(--background-secondary,#172b27);border:1px solid var(--lf-line);border-radius:6px;padding:7px 10px;min-height:40px}.lf-history-list{max-height:330px;overflow:auto;border-block:1px solid var(--lf-line);padding:6px 0}.lf-history-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--lf-line)}.lf-history-row:last-child{border-bottom:0}.lf-history-row input{width:18px;height:18px;accent-color:var(--lf-accent);flex-shrink:0}.lf-history-row>span{min-width:0;flex:1}.lf-history-row code{font-size:12px;overflow-wrap:anywhere}.lf-history-row small{display:block;font-size:11px;color:var(--lf-muted);overflow-wrap:anywhere}.lf-history-row strong{font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap}.lf-cleanup-confirm{border:1px solid #a98850;border-radius:8px;padding:14px 16px;margin-top:14px}.lf-cleanup-result{font-size:12px;margin-top:14px;overflow-wrap:anywhere}.lf-cleanup-result p{margin-top:5px}.lf-history button{min-height:40px}.lf-history input:focus-visible,.lf-history select:focus-visible{outline:2px solid var(--lf-accent);outline-offset:3px}\n@media(max-width:640px){.lf-panel{padding:22px 20px}.lf-heading{gap:12px;margin-bottom:23px}.lf-heading h1{font-size:28px}.lf-mark{width:46px;height:46px}.lf-hero{padding:20px}.lf-reading{gap:8px}.lf-reading strong{font-size:40px}.lf-reading small{width:100%;margin:2px 0 0}.lf-categories{grid-template-columns:repeat(2,minmax(0,1fr))}.lf-total>span{display:block;margin:6px 0 0}.lf-section-top{gap:12px}.lf-section-top h2{font-size:16px}}\n@media(prefers-reduced-motion:reduce){.lf-panel *{transition:none!important}}\nbody:not([data-ds-dark-theme]) .lf-panel{--lf-text:var(--text-primary,#203831);--lf-muted:var(--text-secondary,#586b64);--lf-accent:#287b67}\nbody:not([data-ds-dark-theme]) .lf-switch[aria-checked=true]>span{background:#fff}body:not([data-ds-dark-theme]) .lf-alert{color:#785316}\n.lf-tuning,.lf-diagnostics{padding:28px 0;border-bottom:1px solid var(--lf-line)}.lf-control-row{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:22px 0}.lf-control-row label{font-weight:550}.lf-control-row p{font-size:12px;color:var(--lf-muted);margin-top:3px}.lf-control-row select{font:inherit;font-size:13px;color:var(--lf-text);background:var(--background-secondary,#172b27);border:1px solid var(--lf-line);border-radius:6px;min-height:40px;min-width:138px;padding:6px 10px}.lf-control-row select:focus-visible,.lf-report:focus-visible{outline:2px solid var(--lf-accent);outline-offset:3px}.lf-sample{display:flex;gap:30px;flex-wrap:wrap;margin-top:18px;min-height:50px;align-items:center}.lf-sample strong{font-size:23px;font-weight:500;font-variant-numeric:tabular-nums}.lf-sample span{display:block;font-size:12px;color:var(--lf-muted)}.lf-report{font:12px/1.5 monospace;color:var(--lf-text);background:transparent;border:1px solid var(--lf-line);width:100%;min-height:170px;margin-top:15px;padding:10px;resize:vertical}body:not([data-ds-dark-theme]) .lf-control-row select{background:#f0f5f3}\n@media(max-width:640px){.lf-control-row{gap:12px;align-items:flex-start}.lf-control-row select{min-width:115px;max-width:46%;font-size:12px}.lf-sample{gap:16px}.lf-sample strong{font-size:21px}}\n";
     function Mark() {
       return h('svg', { viewBox: '0 0 44 44', fill: 'none', 'aria-hidden': true },
         h('path', { d: 'M22 5V29L9 26L22 5Z', fill: 'currentColor', opacity: '.95' }),
@@ -509,7 +509,7 @@ function createEndedFoldComponents(React, preferences) {
         h('path', { d: 'M7 31C16 35 29 35 38 31L32 38H14L7 31Z', fill: 'currentColor' }));
     }
     function Switch({ id, checked, disabled, onChange, label }) {
-      return h('button', { id, className: 'qz-switch', type: 'button', role: 'switch', 'aria-label': label,
+      return h('button', { id, className: 'lf-switch', type: 'button', role: 'switch', 'aria-label': label,
         'aria-checked': checked, disabled, onClick: () => onChange(!checked) }, h('span'));
     }
     function Panel() {
@@ -646,110 +646,110 @@ function createEndedFoldComponents(React, preferences) {
       const selectedBytes = (history?.items ?? []).filter(row => selectedSnapshots.includes(row.id)).reduce((sum, row) => sum + row.bytes, 0);
       const note = error ?? loadError ?? data?.settingsError ?? adapterError ?? status?.reason
         ?? (foldReason ? '回合折叠未就绪：' + foldReason : null);
-      return h('main', { className: 'qz-panel', 'aria-busy': busy || (!data && !loadError) },
-        h('header', { className: 'qz-heading' }, h('div', { className: 'qz-mark' }, h(Mark)),
-          h('div', null, h('div', { className: 'qz-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '长流'), h('p', null, '让长对话轻一点。')),
-          h('span', { className: 'qz-version' }, 'v' + VERSION)),
-        note ? h('div', { className: 'qz-alert', role: 'alert' }, note) : null,
-        !data || loadError ? h('div', { className: 'qz-load-status', role: 'status' },
+      return h('main', { className: 'lf-panel', 'aria-busy': busy || (!data && !loadError) },
+        h('header', { className: 'lf-heading' }, h('div', { className: 'lf-mark' }, h(Mark)),
+          h('div', null, h('div', { className: 'lf-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '长流'), h('p', null, '让长对话轻一点。')),
+          h('span', { className: 'lf-version' }, 'v' + VERSION)),
+        note ? h('div', { className: 'lf-alert', role: 'alert' }, note) : null,
+        !data || loadError ? h('div', { className: 'lf-load-status', role: 'status' },
           !data && !loadError ? '正在读取设置…' : '读取未完成，可重新读取设置。',
-          h('button', { id: 'qz-retry', className: 'qz-button', type: 'button', disabled: busy, onClick: reload }, '重新读取')) : null,
-        h('section', { className: 'qz-hero', 'aria-label': '对话呈现状态' },
-          h('div', { className: 'qz-hero-top' }, h('span', { className: 'qz-status' }, h('i', { 'data-active': optimized }),
+          h('button', { id: 'lf-retry', className: 'lf-button', type: 'button', disabled: busy, onClick: reload }, '重新读取')) : null,
+        h('section', { className: 'lf-hero', 'aria-label': '对话呈现状态' },
+          h('div', { className: 'lf-hero-top' }, h('span', { className: 'lf-status' }, h('i', { 'data-active': optimized }),
             full ? '完整呈现中' : optimized ? '轻量呈现已开启' : enabled ? '等待聊天界面' : '使用原生呈现'),
-            h(Switch, { id: 'qz-render', label: '轻量呈现', checked: enabled, disabled: busy || !data, onChange: value => change({ enabled: value }) })),
-          h('div', { className: 'qz-reading' }, h('strong', null, metrics.sleeping), h('span', null, '条历史内容正在休息'),
+            h(Switch, { id: 'lf-render', label: '轻量呈现', checked: enabled, disabled: busy || !data, onChange: value => change({ enabled: value }) })),
+          h('div', { className: 'lf-reading' }, h('strong', null, metrics.sleeping), h('span', null, '条历史内容正在休息'),
             h('small', null, '当前已挂载 ' + (metrics.total - metrics.sleeping) + ' / ' + metrics.total + ' 条消息内容')),
           h('p', null, '屏幕外的已结束消息按需加载。滚回时，内容会自动恢复。'),
-          h('div', { className: 'qz-hero-actions' }, h('button', { className: 'qz-button', onClick: () => setFull(!full) }, full ? '恢复轻量呈现' : '切换完整呈现'),
+          h('div', { className: 'lf-hero-actions' }, h('button', { className: 'lf-button', onClick: () => setFull(!full) }, full ? '恢复轻量呈现' : '切换完整呈现'),
             h('span', null, 'Ctrl + F 或跨屏选择会切换到完整呈现'))),
-        h('section', { className: 'qz-tuning', 'aria-label': '长对话调节' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '更快进入，慢慢展开'), h('p', null, '按阅读习惯调节，历史始终可以继续向上加载。'))),
-          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-initial' }, '首屏消息预算'), h('p', null, '下次打开时生效；按消息事件计数，界面内容条数可能更多。')),
-            h('select', { id: 'qz-initial', value: data?.settings.initialMessages ?? 24, disabled: busy || !data, onChange: event => change({ initialMessages: Number(event.target.value) }) },
+        h('section', { className: 'lf-tuning', 'aria-label': '长对话调节' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '更快进入，慢慢展开'), h('p', null, '按阅读习惯调节，历史始终可以继续向上加载。'))),
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-initial' }, '首屏消息预算'), h('p', null, '下次打开时生效；按消息事件计数，界面内容条数可能更多。')),
+            h('select', { id: 'lf-initial', value: data?.settings.initialMessages ?? 24, disabled: busy || !data, onChange: event => change({ initialMessages: Number(event.target.value) }) },
               h('option', { value: 24 }, '轻盈 · 24 条'), h('option', { value: 50 }, '宽裕 · 50 条'), h('option', { value: 0 }, '沿用原生'))),
-          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-overscan' }, '滚动预加载'), h('p', null, '预加载越远，滚回越从容，也会多占一些内存。')),
-            h('select', { id: 'qz-overscan', value: data?.settings.overscan ?? 900, disabled: busy || !data, onChange: event => change({ overscan: Number(event.target.value) }) },
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-overscan' }, '滚动预加载'), h('p', null, '预加载越远，滚回越从容，也会多占一些内存。')),
+            h('select', { id: 'lf-overscan', value: data?.settings.overscan ?? 900, disabled: busy || !data, onChange: event => change({ overscan: Number(event.target.value) }) },
               h('option', { value: 350 }, '节省内存'), h('option', { value: 900 }, '均衡'), h('option', { value: 1600 }, '滚动优先'))),
-          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-outline' }, '历史目录加速'),
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-outline' }, '历史目录加速'),
             h('p', null, data?.performance?.outline?.active ? '本次已加速 ' + ((data.performance.outline.builds ?? 0) + (data.performance.outline.restores ?? 0)) + ' 次重建 · 实时更新沿用原生' : data?.performance?.outline?.reason ?? '等待宿主接口')),
-            h(Switch, { id: 'qz-outline', label: '历史目录加速', checked: Boolean(data?.settings.fastOutline), disabled: busy || !data, onChange: value => change({ fastOutline: value }) })),
-          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-ended-fold' }, '回答结束后收起工作步骤'),
+            h(Switch, { id: 'lf-outline', label: '历史目录加速', checked: Boolean(data?.settings.fastOutline), disabled: busy || !data, onChange: value => change({ fastOutline: value }) })),
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-ended-fold' }, '回答结束后收起工作步骤'),
             h('p', null, '收起后仅显示最终回复，失败或含补充输入的回合也可展开。没有最终回复时保留部分答复；输入与错误提示继续显示。')),
-            h(Switch, { id: 'qz-ended-fold', label: '回答结束后收起工作步骤', checked: data?.settings.manualFold !== false, disabled: busy || !data, onChange: value => change({ manualFold: value }) })),
-          h('p', { className: 'qz-muted' }, data?.performance?.opening?.active
+            h(Switch, { id: 'lf-ended-fold', label: '回答结束后收起工作步骤', checked: data?.settings.manualFold !== false, disabled: busy || !data, onChange: value => change({ manualFold: value }) })),
+          h('p', { className: 'lf-muted' }, data?.performance?.opening?.active
             ? '首屏分批已就绪 · 本次命中 ' + (data.performance.opening.limited ?? 0) + ' 次'
             : data?.performance?.opening?.reason ?? '等待聊天打开服务')),
-        h('section', { className: 'qz-diagnostics', 'aria-label': '流畅度诊断' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '卡顿，留个线索'), h('p', null, '手动采样当前界面 8 秒，不计算模型等待时间。')),
-            h('button', { className: 'qz-button', disabled: sampling, onClick: sampleNow }, sampling ? '采样中，8 秒后完成…' : sample ? '重新采样 8 秒' : '采样 8 秒')),
-          h('div', { className: 'qz-sample', role: 'status', 'aria-live': 'polite' }, sample ? [
+        h('section', { className: 'lf-diagnostics', 'aria-label': '流畅度诊断' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '卡顿，留个线索'), h('p', null, '手动采样当前界面 8 秒，不计算模型等待时间。')),
+            h('button', { className: 'lf-button', disabled: sampling, onClick: sampleNow }, sampling ? '采样中，8 秒后完成…' : sample ? '重新采样 8 秒' : '采样 8 秒')),
+          h('div', { className: 'lf-sample', role: 'status', 'aria-live': 'polite' }, sample ? [
             h('div', { key: 'tasks' }, h('strong', null, sample.longTaskSupported ? sample.longTasks : '—'), h('span', null, '长任务')),
             h('div', { key: 'blocking' }, h('strong', null, sample.longTaskSupported ? sample.blockingMs + ' ms' : '—'), h('span', null, '阻塞合计')),
             h('div', { key: 'gap' }, h('strong', null, sample.maxFrameGapMs + ' ms'), h('span', null, '最长帧间隔')),
-          ] : h('p', { className: 'qz-muted' }, sampling ? '可以在当前界面滚动或操作，采样完成后会显示结果。' : '平时不采集。长任务指占用主线程超过 50 ms 的工作。')),
-          h('div', { className: 'qz-hero-actions' }, h('button', { className: 'qz-button', disabled: !data, onClick: copyReport }, '复制诊断'), h('span', { role: 'status' }, copyStatus || '仅含设置与计数，不含聊天正文或账号。')),
-          reportText ? h('textarea', { className: 'qz-report', readOnly: true, value: reportText, 'aria-label': '可复制的诊断内容', onFocus: event => event.target.select() }) : null),
-        h('section', { className: 'qz-storage', 'aria-label': '存储用量' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '空间，心中有数'),
+          ] : h('p', { className: 'lf-muted' }, sampling ? '可以在当前界面滚动或操作，采样完成后会显示结果。' : '平时不采集。长任务指占用主线程超过 50 ms 的工作。')),
+          h('div', { className: 'lf-hero-actions' }, h('button', { className: 'lf-button', disabled: !data, onClick: copyReport }, '复制诊断'), h('span', { role: 'status' }, copyStatus || '仅含设置与计数，不含聊天正文或账号。')),
+          reportText ? h('textarea', { className: 'lf-report', readOnly: true, value: reportText, 'aria-label': '可复制的诊断内容', onFocus: event => event.target.select() }) : null),
+        h('section', { className: 'lf-storage', 'aria-label': '存储用量' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '空间，心中有数'),
             h('p', null, data?.scan ? '上次扫描 ' + new Date(data.scan.finishedAt).toLocaleTimeString('zh-CN') + (incomplete ? ' · 部分目录未完整统计' : '') : '按需扫描，平时不在后台遍历文件。')),
-            h('button', { className: 'qz-button', disabled: busy || data?.scanning || !data, onClick: scan }, data?.scanning ? '扫描中…' : data?.scan ? '重新扫描' : '扫描用量')),
-          h('div', { className: 'qz-total' }, pretty(data?.scan ? total : NaN), h('span', null, data?.scan ? '已统计的应用数据' : '扫描后显示应用数据用量')),
-          h('div', { className: 'qz-bar', role: 'img', 'aria-label': '各类应用数据容量分布' }, categories.length ? categories.map((row, index) => h('span', { key: row.id, style: { width: (total ? row.bytes / total * 100 : 0) + '%', background: colors[index] } })) : h('span', { className: 'qz-empty-bar' })),
-          h('div', { className: 'qz-categories' }, categories.length ? categories.map((row, index) => h('div', { key: row.id, className: 'qz-category' },
-            h('span', { className: 'qz-dot', style: { background: colors[index] } }), h('span', null, row.label),
+            h('button', { className: 'lf-button', disabled: busy || data?.scanning || !data, onClick: scan }, data?.scanning ? '扫描中…' : data?.scan ? '重新扫描' : '扫描用量')),
+          h('div', { className: 'lf-total' }, pretty(data?.scan ? total : NaN), h('span', null, data?.scan ? '已统计的应用数据' : '扫描后显示应用数据用量')),
+          h('div', { className: 'lf-bar', role: 'img', 'aria-label': '各类应用数据容量分布' }, categories.length ? categories.map((row, index) => h('span', { key: row.id, style: { width: (total ? row.bytes / total * 100 : 0) + '%', background: colors[index] } })) : h('span', { className: 'lf-empty-bar' })),
+          h('div', { className: 'lf-categories' }, categories.length ? categories.map((row, index) => h('div', { key: row.id, className: 'lf-category' },
+            h('span', { className: 'lf-dot', style: { background: colors[index] } }), h('span', null, row.label),
             h('strong', null, pretty(row.bytes) + (row.truncated ? '+' : '')), h('small', null, row.includedIn ? '已计入' + row.includedIn : row.missing ? '目录尚未创建' : [
               row.files.toLocaleString('zh-CN') + ' 个文件', row.errors ? row.errors + ' 项无法读取' : null, row.skippedLinks ? row.skippedLinks + ' 项链接已跳过' : null,
               row.excludedDirectories ? '已扣除 ' + row.excludedDirectories + ' 处重叠目录' : null,
-            ].filter(Boolean).join(' · ')))) : h('p', { className: 'qz-muted' }, '会话历史、附件、插件数据与快照会分别列出。'))),
-        h('section', { className: 'qz-snapshot', 'aria-label': '工作区快照位置' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '给快照安个新家'), h('p', null, '为后续工作区快照指定目录，文件对比照常使用。')),
-            h(Switch, { id: 'qz-snapshots', label: '使用指定目录保存新快照', checked: Boolean(data?.settings.snapshotEnabled), disabled: busy || !data, onChange: value => change({ snapshotEnabled: value }) })),
-          h('div', { className: 'qz-destination' }, h('span', null, snapshot?.active ? '已接管新快照' : data?.settings.snapshotEnabled ? '尚未接管，请检查目录' : '已关闭目录接管'), h('code', null, snapshot?.target ?? '正在读取…')),
-          h('form', { className: 'qz-directory-form', onSubmit: event => { event.preventDefault(); return change({ snapshotDirectory: directory ?? '' }); } },
-            h('label', { htmlFor: 'qz-directory' }, '新快照目录'),
-            h('input', { id: 'qz-directory', type: 'text', value: directory ?? '', maxLength: 1024, disabled: busy || !data,
-              spellCheck: false, autoComplete: 'off', placeholder: snapshot?.defaultTarget ?? 'D:/DSH-Qingzhou/snapshots',
-              'aria-describedby': 'qz-directory-help qz-directory-feedback', 'aria-invalid': Boolean(directoryError),
+            ].filter(Boolean).join(' · ')))) : h('p', { className: 'lf-muted' }, '会话历史、附件、插件数据与快照会分别列出。'))),
+        h('section', { className: 'lf-snapshot', 'aria-label': '工作区快照位置' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '给快照安个新家'), h('p', null, '为后续工作区快照指定目录，文件对比照常使用。')),
+            h(Switch, { id: 'lf-snapshots', label: '使用指定目录保存新快照', checked: Boolean(data?.settings.snapshotEnabled), disabled: busy || !data, onChange: value => change({ snapshotEnabled: value }) })),
+          h('div', { className: 'lf-destination' }, h('span', null, snapshot?.active ? '已接管新快照' : data?.settings.snapshotEnabled ? '尚未接管，请检查目录' : '已关闭目录接管'), h('code', null, snapshot?.target ?? '正在读取…')),
+          h('form', { className: 'lf-directory-form', onSubmit: event => { event.preventDefault(); return change({ snapshotDirectory: directory ?? '' }); } },
+            h('label', { htmlFor: 'lf-directory' }, '新快照目录'),
+            h('input', { id: 'lf-directory', type: 'text', value: directory ?? '', maxLength: 1024, disabled: busy || !data,
+              spellCheck: false, autoComplete: 'off', placeholder: snapshot?.defaultTarget ?? 'D:/DSH-Longflow/snapshots',
+              'aria-describedby': 'lf-directory-help lf-directory-feedback', 'aria-invalid': Boolean(directoryError),
               onChange: event => { directoryDirty.current = true; setDirectory(event.target.value); setDirectoryError(null); setDirectoryStatus(''); } }),
-            h('p', { id: 'qz-directory-help', className: 'qz-muted' }, '填写绝对路径，留空使用默认目录。保存时会自动创建并验证可写；已有快照保留原位。'),
-            h('div', { className: 'qz-directory-actions' },
-              h('button', { className: 'qz-button', type: 'submit', disabled: busy || !data || (directory ?? '') === (data?.settings.snapshotDirectory ?? '') }, busy ? '处理中…' : '保存目录'),
-              h('button', { id: 'qz-directory-reset', className: 'qz-button', type: 'button', disabled: busy || !data || (!(data?.settings.snapshotDirectory) && !directory), onClick: () => change({ snapshotDirectory: '' }) }, '恢复默认')),
-            h('p', { id: 'qz-directory-feedback', className: directoryError ? 'qz-directory-error' : 'qz-muted', role: directoryError ? 'alert' : 'status', 'aria-live': 'polite' },
+            h('p', { id: 'lf-directory-help', className: 'lf-muted' }, '填写绝对路径，留空使用默认目录。保存时会自动创建并验证可写；已有快照保留原位。'),
+            h('div', { className: 'lf-directory-actions' },
+              h('button', { className: 'lf-button', type: 'submit', disabled: busy || !data || (directory ?? '') === (data?.settings.snapshotDirectory ?? '') }, busy ? '处理中…' : '保存目录'),
+              h('button', { id: 'lf-directory-reset', className: 'lf-button', type: 'button', disabled: busy || !data || (!(data?.settings.snapshotDirectory) && !directory), onClick: () => change({ snapshotDirectory: '' }) }, '恢复默认')),
+            h('p', { id: 'lf-directory-feedback', className: directoryError ? 'lf-directory-error' : 'lf-muted', role: directoryError ? 'alert' : 'status', 'aria-live': 'polite' },
               directoryError ?? (directoryStatus || (data ? (directory ?? '') === (data.settings.snapshotDirectory ?? '') ? '目录未修改，填写新路径后即可保存。' : '目录已修改，点击保存后生效。' : '')))),
-          h('p', { className: 'qz-muted' }, snapshot?.error ?? snapshot?.lastError ?? ('本次运行已转存 ' + (snapshot?.routed ?? 0) + ' 个新目录。已有目录保留原位。'))),
-        h('section', { className: 'qz-history', 'aria-label': '清理历史快照' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '清理历史快照'),
+          h('p', { className: 'lf-muted' }, snapshot?.error ?? snapshot?.lastError ?? ('本次运行已转存 ' + (snapshot?.routed ?? 0) + ' 个新目录。已有目录保留原位。'))),
+        h('section', { className: 'lf-history', 'aria-label': '清理历史快照' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '清理历史快照'),
             h('p', null, '扫描当前、默认及系统临时目录。仅清理早于所有当前宿主启动且至少24小时未变动的快照。')),
-            h('button', { id: 'qz-history-load', className: 'qz-button', type: 'button', disabled: !data || historyBusy || Boolean(cleanup?.running), onClick: loadSnapshotHistory }, historyBusy ? '读取中…' : history ? '刷新列表' : '查看历史快照')),
-          h('p', { className: 'qz-muted' }, '当前运行可能使用的快照、备份、只读文件和链接会保留。清理所选快照后，相应旧文件对比可能无法再查看。'),
-          historyError ? h('p', { className: 'qz-directory-error', role: 'alert' }, historyError) : null,
-          cleanup ? h('div', { className: 'qz-cleanup-result', role: 'status', 'aria-live': 'polite' },
+            h('button', { id: 'lf-history-load', className: 'lf-button', type: 'button', disabled: !data || historyBusy || Boolean(cleanup?.running), onClick: loadSnapshotHistory }, historyBusy ? '读取中…' : history ? '刷新列表' : '查看历史快照')),
+          h('p', { className: 'lf-muted' }, '当前运行可能使用的快照、备份、只读文件和链接会保留。清理所选快照后，相应旧文件对比可能无法再查看。'),
+          historyError ? h('p', { className: 'lf-directory-error', role: 'alert' }, historyError) : null,
+          cleanup ? h('div', { className: 'lf-cleanup-result', role: 'status', 'aria-live': 'polite' },
             cleanup.running ? '正在清理：' + cleanup.results.length + ' / ' + cleanup.total : '清理完成：' + cleanup.results.filter(row => row.deleted).length + ' 个，释放 ' + pretty(cleanup.results.reduce((sum, row) => sum + row.bytes, 0)) + '。刷新列表可查看剩余快照。',
             cleanup.results.filter(row => row.error).map(row => h('p', { key: row.id }, row.name + '：' + row.error))) : null,
           history ? h(React.Fragment, null,
-            h('div', { className: 'qz-history-actions' },
-              h('label', { htmlFor: 'qz-history-age' }, '保留近期快照'),
-              h('select', { id: 'qz-history-age', value: historyAge, disabled: historyBusy || Boolean(cleanup?.running), onChange: event => { setHistoryAge(Number(event.target.value)); setSelectedSnapshots([]); setConfirmCleanup(false); } },
+            h('div', { className: 'lf-history-actions' },
+              h('label', { htmlFor: 'lf-history-age' }, '保留近期快照'),
+              h('select', { id: 'lf-history-age', value: historyAge, disabled: historyBusy || Boolean(cleanup?.running), onChange: event => { setHistoryAge(Number(event.target.value)); setSelectedSnapshots([]); setConfirmCleanup(false); } },
                 h('option', { value: 1 }, '1天'), h('option', { value: 7 }, '7天'), h('option', { value: 30 }, '30天')),
-              h('button', { id: 'qz-history-select', className: 'qz-button', type: 'button', disabled: !history.token || !eligibleIds.length || historyBusy || Boolean(cleanup?.running),
+              h('button', { id: 'lf-history-select', className: 'lf-button', type: 'button', disabled: !history.token || !eligibleIds.length || historyBusy || Boolean(cleanup?.running),
                 onClick: () => { setSelectedSnapshots(selectedSnapshots.length ? [] : eligibleIds); setConfirmCleanup(false); } }, selectedSnapshots.length ? '取消选择' : '选择可清理项（最多100个）')),
-            history.truncated || history.errors?.length ? h('p', { className: 'qz-muted' }, '部分目录未完整读取，未确认的内容不会清理。',
+            history.truncated || history.errors?.length ? h('p', { className: 'lf-muted' }, '部分目录未完整读取，未确认的内容不会清理。',
               (history.errors ?? []).map(row => h('span', { key: row.root }, row.root + '：' + row.error + '。'))) : null,
-            h('div', { className: 'qz-history-list' }, historyRows.length ? historyRows.map(row => h('label', { key: row.id, className: 'qz-history-row' },
+            h('div', { className: 'lf-history-list' }, historyRows.length ? historyRows.map(row => h('label', { key: row.id, className: 'lf-history-row' },
               h('input', { type: 'checkbox', 'aria-label': '选择快照 ' + row.name, checked: selectedSnapshots.includes(row.id),
                 disabled: !history.token || !row.eligible || historyBusy || Boolean(cleanup?.running) || (selectedSnapshots.length >= 100 && !selectedSnapshots.includes(row.id)),
                 onChange: event => { setSelectedSnapshots(value => event.target.checked ? [...value, row.id] : value.filter(id => id !== row.id)); setConfirmCleanup(false); } }),
               h('span', null, h('code', null, row.name), h('small', null, row.root), h('small', null, row.reason ?? '可清理 · ' + new Date(row.modifiedAt).toLocaleString('zh-CN'))),
-              h('strong', null, pretty(row.bytes)))) : h('p', { className: 'qz-muted' }, '没有符合保留期限的历史快照。')),
-            h('div', { className: 'qz-history-actions' }, h('span', { role: 'status' }, '已选 ' + selectedSnapshots.length + ' 个 · ' + pretty(selectedBytes)),
-              h('button', { id: 'qz-history-clean', className: 'qz-button', type: 'button', disabled: !history.token || !selectedSnapshots.length || historyBusy || Boolean(cleanup?.running), onClick: () => setConfirmCleanup(true) }, '清理所选')),
-            confirmCleanup ? h('div', { className: 'qz-cleanup-confirm', role: 'group', 'aria-label': '确认清理所选快照' },
+              h('strong', null, pretty(row.bytes)))) : h('p', { className: 'lf-muted' }, '没有符合保留期限的历史快照。')),
+            h('div', { className: 'lf-history-actions' }, h('span', { role: 'status' }, '已选 ' + selectedSnapshots.length + ' 个 · ' + pretty(selectedBytes)),
+              h('button', { id: 'lf-history-clean', className: 'lf-button', type: 'button', disabled: !history.token || !selectedSnapshots.length || historyBusy || Boolean(cleanup?.running), onClick: () => setConfirmCleanup(true) }, '清理所选')),
+            confirmCleanup ? h('div', { className: 'lf-cleanup-confirm', role: 'group', 'aria-label': '确认清理所选快照' },
               h('p', null, '将删除所选 ' + selectedSnapshots.length + ' 个历史快照（' + pretty(selectedBytes) + '），此操作无法撤销。聊天记录与附件不会删除。'),
-              h('div', { className: 'qz-history-actions' }, h('button', { id: 'qz-history-confirm', className: 'qz-button', type: 'button', disabled: historyBusy || Boolean(cleanup?.running), onClick: cleanSnapshots }, '确认清理'),
-                h('button', { className: 'qz-button', type: 'button', disabled: historyBusy, onClick: () => setConfirmCleanup(false) }, '取消'))) : null) : null),
-        h('footer', { className: 'qz-footer' }, h('span', null, '历史与附件完整保留'),
+              h('div', { className: 'lf-history-actions' }, h('button', { id: 'lf-history-confirm', className: 'lf-button', type: 'button', disabled: historyBusy || Boolean(cleanup?.running), onClick: cleanSnapshots }, '确认清理'),
+                h('button', { className: 'lf-button', type: 'button', disabled: historyBusy, onClick: () => setConfirmCleanup(false) }, '取消'))) : null) : null),
+        h('footer', { className: 'lf-footer' }, h('span', null, '历史与附件完整保留'),
           h('p', null, '首次打开仍需读取完整日志，长流加速历史目录重建并分批呈现正文。日志增长与实时会话事件树仍由宿主管理。')));
     }
     const apply = ctx => {
