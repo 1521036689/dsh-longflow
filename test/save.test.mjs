@@ -7,8 +7,8 @@ import { Readable } from 'node:stream';
 import { apply } from '../host.js';
 
 test('重命名失败后可以重试保存，遗留的旧临时文件不阻塞新请求', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qz-save-'));
-  const stateFile = path.join(root, 'qingzhou/settings.json');
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lf-save-'));
+  const stateFile = path.join(root, 'longflow/settings.json');
   await fs.mkdir(path.dirname(stateFile), { recursive: true });
   await fs.writeFile(stateFile, JSON.stringify({ snapshotEnabled: false }));
   const handlers = new Map();

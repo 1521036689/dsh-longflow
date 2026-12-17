@@ -99,7 +99,7 @@ function privateFold(def) {
   };
 }
 function probe(def) {
-  const header = { version: 4, id: 'qingzhou-probe', createdAt: 0, isSeeded: false };
+  const header = { version: 4, id: 'longflow-probe', createdAt: 0, isSeeded: false };
   const fast = privateFold(def);
   let a = def.init(header, 0); let b = fast.init(header, 0);
   const text = value => [{ type: 'text', text: value }];

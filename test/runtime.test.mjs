@@ -9,7 +9,7 @@ import { syncBuiltinESMExports } from 'node:module';
 import { apply } from '../host.js';
 
 test('真实 Node 内置命名导入被路由，设置持久化、扫描及卸载闭环', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qz-integration-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lf-integration-'));
   const target = path.join(root, 'snapshots');
   const home = path.join(root, 'home');
   const handlers = new Map();
@@ -28,9 +28,9 @@ test('真实 Node 内置命名导入被路由，设置持久化、扫描及卸�
     assert.equal(path.dirname(actual), target);
     assert.equal((await send('/panel')).result.snapshots.routed, 1);
     assert.equal((await send('/settings', 'POST', { enabled: false })).status, 200);
-    assert.equal(JSON.parse(await fs.readFile(path.join(home, 'qingzhou/settings.json'), 'utf8')).enabled, false);
+    assert.equal(JSON.parse(await fs.readFile(path.join(home, 'longflow/settings.json'), 'utf8')).enabled, false);
     assert.equal((await send('/settings', 'POST', { enabled: true })).status, 200);
-    assert.equal((await fs.readdir(path.join(home, 'qingzhou/backup'))).length, 1);
+    assert.equal((await fs.readdir(path.join(home, 'longflow/backup'))).length, 1);
     assert.equal((await send('/settings', 'POST', { snapshotEnabled: false })).result.snapshots.active, false);
     const original = await mkdtemp(path.join(os.tmpdir(), 'dsh-workspace-changes-'));
     assert.equal(path.dirname(original), os.tmpdir());
@@ -48,11 +48,11 @@ test('真实 Node 内置命名导入被路由，设置持久化、扫描及卸�
 });
 
 test('异步启用期间卸载不会在稍后重新挂载快照路由', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qz-dispose-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lf-dispose-'));
   const home = path.join(root, 'home');
   const target = path.join(root, 'snapshots');
-  await fs.mkdir(path.join(home, 'qingzhou'), { recursive: true });
-  await fs.writeFile(path.join(home, 'qingzhou/settings.json'), JSON.stringify({ snapshotEnabled: false }));
+  await fs.mkdir(path.join(home, 'longflow'), { recursive: true });
+  await fs.writeFile(path.join(home, 'longflow/settings.json'), JSON.stringify({ snapshotEnabled: false }));
   const handlers = new Map();
   const originalAccess = fs.access;
   const originalMkdtemp = fs.mkdtemp;
@@ -83,7 +83,7 @@ test('异步启用期间卸载不会在稍后重新挂载快照路由', async ()
 
 test('启动中途注册路由失败时撤回全局快照包装、已挂路由和服务监听', async t => {
   for (const failAt of [1, 2, 3]) await t.test('route-' + failAt, async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qz-startup-fail-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lf-startup-fail-'));
     const original = fs.mkdtemp; const routes = new Map(); const listeners = new Map();
     let registrations = 0; let dispose;
     const failure = new Error('route registration failed');
@@ -111,10 +111,10 @@ test('服务切换时旧性能接口被锁定，清理失败保留新服务原�
   const hostRoot = process.env.DSH_TEST_ROOT;
   const makeRegistry = createOutlineFixture;
   for (const locked of ['none', 'buildCell', 'restore', 'follow']) await t.test(locked, async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qz-service-swap-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'lf-service-swap-'));
     const home = path.join(root, 'home');
-    await fs.mkdir(path.join(home, 'qingzhou'), { recursive: true });
-    await fs.writeFile(path.join(home, 'qingzhou/settings.json'), JSON.stringify({ snapshotEnabled: false, overscan: 350 }));
+    await fs.mkdir(path.join(home, 'longflow'), { recursive: true });
+    await fs.writeFile(path.join(home, 'longflow/settings.json'), JSON.stringify({ snapshotEnabled: false, overscan: 350 }));
     const listeners = new Map(); const routes = new Map();
     const previousArgv = process.argv[1];
     let registryFixture = await makeRegistry(); let registry = registryFixture.registry;
@@ -158,7 +158,7 @@ test('服务切换时旧性能接口被锁定，清理失败保留新服务原�
       if (locked === 'follow') { assert.match(state.performance.opening.reason, /旧接口.*原生/); assert.equal(web.follow, nextNative.follow); }
       assert.deepEqual((await panel()).performance, state.performance, '读取面板不能反复重试已失败的清理');
       const definition = oldRegistry.registrations.get('turnOutline').def;
-      const header = { version: 4, id: 'qingzhou-swap', createdAt: 0, isSeeded: false };
+      const header = { version: 4, id: 'longflow-swap', createdAt: 0, isSeeded: false };
       assert.deepEqual(oldRegistry.buildCell(definition, header, 0, []), oldNative.buildCell.call(oldRegistry, definition, header, 0, []));
       assert.deepEqual(await Array.fromAsync(oldWeb.follow({ maxMessages: 500 })), [{ maxMessages: 500 }]);
       registryFixture = await makeRegistry(); registry = registryFixture.registry; web = { async *follow(request) { yield request; } };

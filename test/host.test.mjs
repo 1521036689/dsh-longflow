@@ -27,7 +27,7 @@ test('写接口拒绝跨站、非 JSON 及缺少插件请求标记', () => {
   assert.equal(allowWrite({ headers }), true);
   assert.equal(allowWrite({ headers: { ...headers, origin: 'https://evil.example' } }), false);
   assert.equal(allowWrite({ headers: { ...headers, 'x-longflow': undefined } }), false);
-  assert.equal(allowWrite({ headers: { ...headers, 'x-longflow': undefined, 'x-qingzhou': '1' } }), false);
+  assert.equal(allowWrite({ headers: { ...headers, 'x-longflow': undefined, 'x-other-plugin': '1' } }), false);
   assert.equal(allowWrite({ headers: { ...headers, 'content-type': 'text/plain' } }), false);
   assert.equal(allowWrite({ headers: { ...headers, origin: 'null' } }), false);
 });

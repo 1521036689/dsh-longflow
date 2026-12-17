@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     try { flush = require('react-dom').flushSync ?? flush; } catch {}
     /* RENDER_CORE */
     const BASE = '/plugins/dsh-longflow';
-    const VERSION = '1.1.7';
+    const VERSION = '1.2.0';
     let enabled = false;
     let manualFold = false;
     let overscan = 900;
@@ -117,7 +117,7 @@ window.__ModuleLoader__.load({
     function makeBoundary(Original) {
       const EndedControl = endedFold?.wrapControl(Original);
       const EndedAssistant = endedFold?.wrapAssistant(Original);
-      function QingzhouMessage(props) {
+      function LongflowMessage(props) {
         useSyncExternalStore(subscribe, () => revision, () => revision);
         const ref = useRef(null);
         const height = useRef(0);
@@ -148,7 +148,7 @@ window.__ModuleLoader__.load({
           });
         }, [allowed, overscan]);
         return h('div', {
-          ref, className: 'qz-message', 'data-qz-state': sleeping ? 'sleep' : 'awake',
+          ref, className: 'lf-message', 'data-lf-state': sleeping ? 'sleep' : 'awake',
           style: sleeping ? { height: height.current + 'px' } : undefined,
           tabIndex: sleeping ? 0 : -1,
           'aria-label': sleeping ? '历史内容，滚动到此处自动加载' : undefined,
@@ -156,10 +156,10 @@ window.__ModuleLoader__.load({
         }, sleeping ? null : h(EndedControl && props.node?.kind === 'turn-process' ? EndedControl
           : EndedAssistant && props.node?.kind === 'assistant-step' ? EndedAssistant : Original, props));
       }
-      QingzhouMessage.displayName = 'QingzhouMessage';
-      return QingzhouMessage;
+      LongflowMessage.displayName = 'LongflowMessage';
+      return LongflowMessage;
     }
-    const CSS = '__QZ_CSS__';
+    const CSS = '__LONGFLOW_CSS__';
     function Mark() {
       return h('svg', { viewBox: '0 0 44 44', fill: 'none', 'aria-hidden': true },
         h('path', { d: 'M22 5V29L9 26L22 5Z', fill: 'currentColor', opacity: '.95' }),
@@ -167,7 +167,7 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M7 31C16 35 29 35 38 31L32 38H14L7 31Z', fill: 'currentColor' }));
     }
     function Switch({ id, checked, disabled, onChange, label }) {
-      return h('button', { id, className: 'qz-switch', type: 'button', role: 'switch', 'aria-label': label,
+      return h('button', { id, className: 'lf-switch', type: 'button', role: 'switch', 'aria-label': label,
         'aria-checked': checked, disabled, onClick: () => onChange(!checked) }, h('span'));
     }
     function Panel() {
@@ -304,110 +304,110 @@ window.__ModuleLoader__.load({
       const selectedBytes = (history?.items ?? []).filter(row => selectedSnapshots.includes(row.id)).reduce((sum, row) => sum + row.bytes, 0);
       const note = error ?? loadError ?? data?.settingsError ?? adapterError ?? status?.reason
         ?? (foldReason ? '回合折叠未就绪：' + foldReason : null);
-      return h('main', { className: 'qz-panel', 'aria-busy': busy || (!data && !loadError) },
-        h('header', { className: 'qz-heading' }, h('div', { className: 'qz-mark' }, h(Mark)),
-          h('div', null, h('div', { className: 'qz-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '长流'), h('p', null, '让长对话轻一点。')),
-          h('span', { className: 'qz-version' }, 'v' + VERSION)),
-        note ? h('div', { className: 'qz-alert', role: 'alert' }, note) : null,
-        !data || loadError ? h('div', { className: 'qz-load-status', role: 'status' },
+      return h('main', { className: 'lf-panel', 'aria-busy': busy || (!data && !loadError) },
+        h('header', { className: 'lf-heading' }, h('div', { className: 'lf-mark' }, h(Mark)),
+          h('div', null, h('div', { className: 'lf-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '长流'), h('p', null, '让长对话轻一点。')),
+          h('span', { className: 'lf-version' }, 'v' + VERSION)),
+        note ? h('div', { className: 'lf-alert', role: 'alert' }, note) : null,
+        !data || loadError ? h('div', { className: 'lf-load-status', role: 'status' },
           !data && !loadError ? '正在读取设置…' : '读取未完成，可重新读取设置。',
-          h('button', { id: 'qz-retry', className: 'qz-button', type: 'button', disabled: busy, onClick: reload }, '重新读取')) : null,
-        h('section', { className: 'qz-hero', 'aria-label': '对话呈现状态' },
-          h('div', { className: 'qz-hero-top' }, h('span', { className: 'qz-status' }, h('i', { 'data-active': optimized }),
+          h('button', { id: 'lf-retry', className: 'lf-button', type: 'button', disabled: busy, onClick: reload }, '重新读取')) : null,
+        h('section', { className: 'lf-hero', 'aria-label': '对话呈现状态' },
+          h('div', { className: 'lf-hero-top' }, h('span', { className: 'lf-status' }, h('i', { 'data-active': optimized }),
             full ? '完整呈现中' : optimized ? '轻量呈现已开启' : enabled ? '等待聊天界面' : '使用原生呈现'),
-            h(Switch, { id: 'qz-render', label: '轻量呈现', checked: enabled, disabled: busy || !data, onChange: value => change({ enabled: value }) })),
-          h('div', { className: 'qz-reading' }, h('strong', null, metrics.sleeping), h('span', null, '条历史内容正在休息'),
+            h(Switch, { id: 'lf-render', label: '轻量呈现', checked: enabled, disabled: busy || !data, onChange: value => change({ enabled: value }) })),
+          h('div', { className: 'lf-reading' }, h('strong', null, metrics.sleeping), h('span', null, '条历史内容正在休息'),
             h('small', null, '当前已挂载 ' + (metrics.total - metrics.sleeping) + ' / ' + metrics.total + ' 条消息内容')),
           h('p', null, '屏幕外的已结束消息按需加载。滚回时，内容会自动恢复。'),
-          h('div', { className: 'qz-hero-actions' }, h('button', { className: 'qz-button', onClick: () => setFull(!full) }, full ? '恢复轻量呈现' : '切换完整呈现'),
+          h('div', { className: 'lf-hero-actions' }, h('button', { className: 'lf-button', onClick: () => setFull(!full) }, full ? '恢复轻量呈现' : '切换完整呈现'),
             h('span', null, 'Ctrl + F 或跨屏选择会切换到完整呈现'))),
-        h('section', { className: 'qz-tuning', 'aria-label': '长对话调节' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '更快进入，慢慢展开'), h('p', null, '按阅读习惯调节，历史始终可以继续向上加载。'))),
-          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-initial' }, '首屏消息预算'), h('p', null, '下次打开时生效；按消息事件计数，界面内容条数可能更多。')),
-            h('select', { id: 'qz-initial', value: data?.settings.initialMessages ?? 24, disabled: busy || !data, onChange: event => change({ initialMessages: Number(event.target.value) }) },
+        h('section', { className: 'lf-tuning', 'aria-label': '长对话调节' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '更快进入，慢慢展开'), h('p', null, '按阅读习惯调节，历史始终可以继续向上加载。'))),
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-initial' }, '首屏消息预算'), h('p', null, '下次打开时生效；按消息事件计数，界面内容条数可能更多。')),
+            h('select', { id: 'lf-initial', value: data?.settings.initialMessages ?? 24, disabled: busy || !data, onChange: event => change({ initialMessages: Number(event.target.value) }) },
               h('option', { value: 24 }, '轻盈 · 24 条'), h('option', { value: 50 }, '宽裕 · 50 条'), h('option', { value: 0 }, '沿用原生'))),
-          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-overscan' }, '滚动预加载'), h('p', null, '预加载越远，滚回越从容，也会多占一些内存。')),
-            h('select', { id: 'qz-overscan', value: data?.settings.overscan ?? 900, disabled: busy || !data, onChange: event => change({ overscan: Number(event.target.value) }) },
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-overscan' }, '滚动预加载'), h('p', null, '预加载越远，滚回越从容，也会多占一些内存。')),
+            h('select', { id: 'lf-overscan', value: data?.settings.overscan ?? 900, disabled: busy || !data, onChange: event => change({ overscan: Number(event.target.value) }) },
               h('option', { value: 350 }, '节省内存'), h('option', { value: 900 }, '均衡'), h('option', { value: 1600 }, '滚动优先'))),
-          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-outline' }, '历史目录加速'),
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-outline' }, '历史目录加速'),
             h('p', null, data?.performance?.outline?.active ? '本次已加速 ' + ((data.performance.outline.builds ?? 0) + (data.performance.outline.restores ?? 0)) + ' 次重建 · 实时更新沿用原生' : data?.performance?.outline?.reason ?? '等待宿主接口')),
-            h(Switch, { id: 'qz-outline', label: '历史目录加速', checked: Boolean(data?.settings.fastOutline), disabled: busy || !data, onChange: value => change({ fastOutline: value }) })),
-          h('div', { className: 'qz-control-row' }, h('div', null, h('label', { htmlFor: 'qz-ended-fold' }, '回答结束后收起工作步骤'),
+            h(Switch, { id: 'lf-outline', label: '历史目录加速', checked: Boolean(data?.settings.fastOutline), disabled: busy || !data, onChange: value => change({ fastOutline: value }) })),
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-ended-fold' }, '回答结束后收起工作步骤'),
             h('p', null, '收起后仅显示最终回复，失败或含补充输入的回合也可展开。没有最终回复时保留部分答复；输入与错误提示继续显示。')),
-            h(Switch, { id: 'qz-ended-fold', label: '回答结束后收起工作步骤', checked: data?.settings.manualFold !== false, disabled: busy || !data, onChange: value => change({ manualFold: value }) })),
-          h('p', { className: 'qz-muted' }, data?.performance?.opening?.active
+            h(Switch, { id: 'lf-ended-fold', label: '回答结束后收起工作步骤', checked: data?.settings.manualFold !== false, disabled: busy || !data, onChange: value => change({ manualFold: value }) })),
+          h('p', { className: 'lf-muted' }, data?.performance?.opening?.active
             ? '首屏分批已就绪 · 本次命中 ' + (data.performance.opening.limited ?? 0) + ' 次'
             : data?.performance?.opening?.reason ?? '等待聊天打开服务')),
-        h('section', { className: 'qz-diagnostics', 'aria-label': '流畅度诊断' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '卡顿，留个线索'), h('p', null, '手动采样当前界面 8 秒，不计算模型等待时间。')),
-            h('button', { className: 'qz-button', disabled: sampling, onClick: sampleNow }, sampling ? '采样中，8 秒后完成…' : sample ? '重新采样 8 秒' : '采样 8 秒')),
-          h('div', { className: 'qz-sample', role: 'status', 'aria-live': 'polite' }, sample ? [
+        h('section', { className: 'lf-diagnostics', 'aria-label': '流畅度诊断' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '卡顿，留个线索'), h('p', null, '手动采样当前界面 8 秒，不计算模型等待时间。')),
+            h('button', { className: 'lf-button', disabled: sampling, onClick: sampleNow }, sampling ? '采样中，8 秒后完成…' : sample ? '重新采样 8 秒' : '采样 8 秒')),
+          h('div', { className: 'lf-sample', role: 'status', 'aria-live': 'polite' }, sample ? [
             h('div', { key: 'tasks' }, h('strong', null, sample.longTaskSupported ? sample.longTasks : '—'), h('span', null, '长任务')),
             h('div', { key: 'blocking' }, h('strong', null, sample.longTaskSupported ? sample.blockingMs + ' ms' : '—'), h('span', null, '阻塞合计')),
             h('div', { key: 'gap' }, h('strong', null, sample.maxFrameGapMs + ' ms'), h('span', null, '最长帧间隔')),
-          ] : h('p', { className: 'qz-muted' }, sampling ? '可以在当前界面滚动或操作，采样完成后会显示结果。' : '平时不采集。长任务指占用主线程超过 50 ms 的工作。')),
-          h('div', { className: 'qz-hero-actions' }, h('button', { className: 'qz-button', disabled: !data, onClick: copyReport }, '复制诊断'), h('span', { role: 'status' }, copyStatus || '仅含设置与计数，不含聊天正文或账号。')),
-          reportText ? h('textarea', { className: 'qz-report', readOnly: true, value: reportText, 'aria-label': '可复制的诊断内容', onFocus: event => event.target.select() }) : null),
-        h('section', { className: 'qz-storage', 'aria-label': '存储用量' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '空间，心中有数'),
+          ] : h('p', { className: 'lf-muted' }, sampling ? '可以在当前界面滚动或操作，采样完成后会显示结果。' : '平时不采集。长任务指占用主线程超过 50 ms 的工作。')),
+          h('div', { className: 'lf-hero-actions' }, h('button', { className: 'lf-button', disabled: !data, onClick: copyReport }, '复制诊断'), h('span', { role: 'status' }, copyStatus || '仅含设置与计数，不含聊天正文或账号。')),
+          reportText ? h('textarea', { className: 'lf-report', readOnly: true, value: reportText, 'aria-label': '可复制的诊断内容', onFocus: event => event.target.select() }) : null),
+        h('section', { className: 'lf-storage', 'aria-label': '存储用量' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '空间，心中有数'),
             h('p', null, data?.scan ? '上次扫描 ' + new Date(data.scan.finishedAt).toLocaleTimeString('zh-CN') + (incomplete ? ' · 部分目录未完整统计' : '') : '按需扫描，平时不在后台遍历文件。')),
-            h('button', { className: 'qz-button', disabled: busy || data?.scanning || !data, onClick: scan }, data?.scanning ? '扫描中…' : data?.scan ? '重新扫描' : '扫描用量')),
-          h('div', { className: 'qz-total' }, pretty(data?.scan ? total : NaN), h('span', null, data?.scan ? '已统计的应用数据' : '扫描后显示应用数据用量')),
-          h('div', { className: 'qz-bar', role: 'img', 'aria-label': '各类应用数据容量分布' }, categories.length ? categories.map((row, index) => h('span', { key: row.id, style: { width: (total ? row.bytes / total * 100 : 0) + '%', background: colors[index] } })) : h('span', { className: 'qz-empty-bar' })),
-          h('div', { className: 'qz-categories' }, categories.length ? categories.map((row, index) => h('div', { key: row.id, className: 'qz-category' },
-            h('span', { className: 'qz-dot', style: { background: colors[index] } }), h('span', null, row.label),
+            h('button', { className: 'lf-button', disabled: busy || data?.scanning || !data, onClick: scan }, data?.scanning ? '扫描中…' : data?.scan ? '重新扫描' : '扫描用量')),
+          h('div', { className: 'lf-total' }, pretty(data?.scan ? total : NaN), h('span', null, data?.scan ? '已统计的应用数据' : '扫描后显示应用数据用量')),
+          h('div', { className: 'lf-bar', role: 'img', 'aria-label': '各类应用数据容量分布' }, categories.length ? categories.map((row, index) => h('span', { key: row.id, style: { width: (total ? row.bytes / total * 100 : 0) + '%', background: colors[index] } })) : h('span', { className: 'lf-empty-bar' })),
+          h('div', { className: 'lf-categories' }, categories.length ? categories.map((row, index) => h('div', { key: row.id, className: 'lf-category' },
+            h('span', { className: 'lf-dot', style: { background: colors[index] } }), h('span', null, row.label),
             h('strong', null, pretty(row.bytes) + (row.truncated ? '+' : '')), h('small', null, row.includedIn ? '已计入' + row.includedIn : row.missing ? '目录尚未创建' : [
               row.files.toLocaleString('zh-CN') + ' 个文件', row.errors ? row.errors + ' 项无法读取' : null, row.skippedLinks ? row.skippedLinks + ' 项链接已跳过' : null,
               row.excludedDirectories ? '已扣除 ' + row.excludedDirectories + ' 处重叠目录' : null,
-            ].filter(Boolean).join(' · ')))) : h('p', { className: 'qz-muted' }, '会话历史、附件、插件数据与快照会分别列出。'))),
-        h('section', { className: 'qz-snapshot', 'aria-label': '工作区快照位置' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '给快照安个新家'), h('p', null, '为后续工作区快照指定目录，文件对比照常使用。')),
-            h(Switch, { id: 'qz-snapshots', label: '使用指定目录保存新快照', checked: Boolean(data?.settings.snapshotEnabled), disabled: busy || !data, onChange: value => change({ snapshotEnabled: value }) })),
-          h('div', { className: 'qz-destination' }, h('span', null, snapshot?.active ? '已接管新快照' : data?.settings.snapshotEnabled ? '尚未接管，请检查目录' : '已关闭目录接管'), h('code', null, snapshot?.target ?? '正在读取…')),
-          h('form', { className: 'qz-directory-form', onSubmit: event => { event.preventDefault(); return change({ snapshotDirectory: directory ?? '' }); } },
-            h('label', { htmlFor: 'qz-directory' }, '新快照目录'),
-            h('input', { id: 'qz-directory', type: 'text', value: directory ?? '', maxLength: 1024, disabled: busy || !data,
-              spellCheck: false, autoComplete: 'off', placeholder: snapshot?.defaultTarget ?? 'D:/DSH-Qingzhou/snapshots',
-              'aria-describedby': 'qz-directory-help qz-directory-feedback', 'aria-invalid': Boolean(directoryError),
+            ].filter(Boolean).join(' · ')))) : h('p', { className: 'lf-muted' }, '会话历史、附件、插件数据与快照会分别列出。'))),
+        h('section', { className: 'lf-snapshot', 'aria-label': '工作区快照位置' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '给快照安个新家'), h('p', null, '为后续工作区快照指定目录，文件对比照常使用。')),
+            h(Switch, { id: 'lf-snapshots', label: '使用指定目录保存新快照', checked: Boolean(data?.settings.snapshotEnabled), disabled: busy || !data, onChange: value => change({ snapshotEnabled: value }) })),
+          h('div', { className: 'lf-destination' }, h('span', null, snapshot?.active ? '已接管新快照' : data?.settings.snapshotEnabled ? '尚未接管，请检查目录' : '已关闭目录接管'), h('code', null, snapshot?.target ?? '正在读取…')),
+          h('form', { className: 'lf-directory-form', onSubmit: event => { event.preventDefault(); return change({ snapshotDirectory: directory ?? '' }); } },
+            h('label', { htmlFor: 'lf-directory' }, '新快照目录'),
+            h('input', { id: 'lf-directory', type: 'text', value: directory ?? '', maxLength: 1024, disabled: busy || !data,
+              spellCheck: false, autoComplete: 'off', placeholder: snapshot?.defaultTarget ?? 'D:/DSH-Longflow/snapshots',
+              'aria-describedby': 'lf-directory-help lf-directory-feedback', 'aria-invalid': Boolean(directoryError),
               onChange: event => { directoryDirty.current = true; setDirectory(event.target.value); setDirectoryError(null); setDirectoryStatus(''); } }),
-            h('p', { id: 'qz-directory-help', className: 'qz-muted' }, '填写绝对路径，留空使用默认目录。保存时会自动创建并验证可写；已有快照保留原位。'),
-            h('div', { className: 'qz-directory-actions' },
-              h('button', { className: 'qz-button', type: 'submit', disabled: busy || !data || (directory ?? '') === (data?.settings.snapshotDirectory ?? '') }, busy ? '处理中…' : '保存目录'),
-              h('button', { id: 'qz-directory-reset', className: 'qz-button', type: 'button', disabled: busy || !data || (!(data?.settings.snapshotDirectory) && !directory), onClick: () => change({ snapshotDirectory: '' }) }, '恢复默认')),
-            h('p', { id: 'qz-directory-feedback', className: directoryError ? 'qz-directory-error' : 'qz-muted', role: directoryError ? 'alert' : 'status', 'aria-live': 'polite' },
+            h('p', { id: 'lf-directory-help', className: 'lf-muted' }, '填写绝对路径，留空使用默认目录。保存时会自动创建并验证可写；已有快照保留原位。'),
+            h('div', { className: 'lf-directory-actions' },
+              h('button', { className: 'lf-button', type: 'submit', disabled: busy || !data || (directory ?? '') === (data?.settings.snapshotDirectory ?? '') }, busy ? '处理中…' : '保存目录'),
+              h('button', { id: 'lf-directory-reset', className: 'lf-button', type: 'button', disabled: busy || !data || (!(data?.settings.snapshotDirectory) && !directory), onClick: () => change({ snapshotDirectory: '' }) }, '恢复默认')),
+            h('p', { id: 'lf-directory-feedback', className: directoryError ? 'lf-directory-error' : 'lf-muted', role: directoryError ? 'alert' : 'status', 'aria-live': 'polite' },
               directoryError ?? (directoryStatus || (data ? (directory ?? '') === (data.settings.snapshotDirectory ?? '') ? '目录未修改，填写新路径后即可保存。' : '目录已修改，点击保存后生效。' : '')))),
-          h('p', { className: 'qz-muted' }, snapshot?.error ?? snapshot?.lastError ?? ('本次运行已转存 ' + (snapshot?.routed ?? 0) + ' 个新目录。已有目录保留原位。'))),
-        h('section', { className: 'qz-history', 'aria-label': '清理历史快照' },
-          h('div', { className: 'qz-section-top' }, h('div', null, h('h2', null, '清理历史快照'),
+          h('p', { className: 'lf-muted' }, snapshot?.error ?? snapshot?.lastError ?? ('本次运行已转存 ' + (snapshot?.routed ?? 0) + ' 个新目录。已有目录保留原位。'))),
+        h('section', { className: 'lf-history', 'aria-label': '清理历史快照' },
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '清理历史快照'),
             h('p', null, '扫描当前、默认及系统临时目录。仅清理早于所有当前宿主启动且至少24小时未变动的快照。')),
-            h('button', { id: 'qz-history-load', className: 'qz-button', type: 'button', disabled: !data || historyBusy || Boolean(cleanup?.running), onClick: loadSnapshotHistory }, historyBusy ? '读取中…' : history ? '刷新列表' : '查看历史快照')),
-          h('p', { className: 'qz-muted' }, '当前运行可能使用的快照、备份、只读文件和链接会保留。清理所选快照后，相应旧文件对比可能无法再查看。'),
-          historyError ? h('p', { className: 'qz-directory-error', role: 'alert' }, historyError) : null,
-          cleanup ? h('div', { className: 'qz-cleanup-result', role: 'status', 'aria-live': 'polite' },
+            h('button', { id: 'lf-history-load', className: 'lf-button', type: 'button', disabled: !data || historyBusy || Boolean(cleanup?.running), onClick: loadSnapshotHistory }, historyBusy ? '读取中…' : history ? '刷新列表' : '查看历史快照')),
+          h('p', { className: 'lf-muted' }, '当前运行可能使用的快照、备份、只读文件和链接会保留。清理所选快照后，相应旧文件对比可能无法再查看。'),
+          historyError ? h('p', { className: 'lf-directory-error', role: 'alert' }, historyError) : null,
+          cleanup ? h('div', { className: 'lf-cleanup-result', role: 'status', 'aria-live': 'polite' },
             cleanup.running ? '正在清理：' + cleanup.results.length + ' / ' + cleanup.total : '清理完成：' + cleanup.results.filter(row => row.deleted).length + ' 个，释放 ' + pretty(cleanup.results.reduce((sum, row) => sum + row.bytes, 0)) + '。刷新列表可查看剩余快照。',
             cleanup.results.filter(row => row.error).map(row => h('p', { key: row.id }, row.name + '：' + row.error))) : null,
           history ? h(React.Fragment, null,
-            h('div', { className: 'qz-history-actions' },
-              h('label', { htmlFor: 'qz-history-age' }, '保留近期快照'),
-              h('select', { id: 'qz-history-age', value: historyAge, disabled: historyBusy || Boolean(cleanup?.running), onChange: event => { setHistoryAge(Number(event.target.value)); setSelectedSnapshots([]); setConfirmCleanup(false); } },
+            h('div', { className: 'lf-history-actions' },
+              h('label', { htmlFor: 'lf-history-age' }, '保留近期快照'),
+              h('select', { id: 'lf-history-age', value: historyAge, disabled: historyBusy || Boolean(cleanup?.running), onChange: event => { setHistoryAge(Number(event.target.value)); setSelectedSnapshots([]); setConfirmCleanup(false); } },
                 h('option', { value: 1 }, '1天'), h('option', { value: 7 }, '7天'), h('option', { value: 30 }, '30天')),
-              h('button', { id: 'qz-history-select', className: 'qz-button', type: 'button', disabled: !history.token || !eligibleIds.length || historyBusy || Boolean(cleanup?.running),
+              h('button', { id: 'lf-history-select', className: 'lf-button', type: 'button', disabled: !history.token || !eligibleIds.length || historyBusy || Boolean(cleanup?.running),
                 onClick: () => { setSelectedSnapshots(selectedSnapshots.length ? [] : eligibleIds); setConfirmCleanup(false); } }, selectedSnapshots.length ? '取消选择' : '选择可清理项（最多100个）')),
-            history.truncated || history.errors?.length ? h('p', { className: 'qz-muted' }, '部分目录未完整读取，未确认的内容不会清理。',
+            history.truncated || history.errors?.length ? h('p', { className: 'lf-muted' }, '部分目录未完整读取，未确认的内容不会清理。',
               (history.errors ?? []).map(row => h('span', { key: row.root }, row.root + '：' + row.error + '。'))) : null,
-            h('div', { className: 'qz-history-list' }, historyRows.length ? historyRows.map(row => h('label', { key: row.id, className: 'qz-history-row' },
+            h('div', { className: 'lf-history-list' }, historyRows.length ? historyRows.map(row => h('label', { key: row.id, className: 'lf-history-row' },
               h('input', { type: 'checkbox', 'aria-label': '选择快照 ' + row.name, checked: selectedSnapshots.includes(row.id),
                 disabled: !history.token || !row.eligible || historyBusy || Boolean(cleanup?.running) || (selectedSnapshots.length >= 100 && !selectedSnapshots.includes(row.id)),
                 onChange: event => { setSelectedSnapshots(value => event.target.checked ? [...value, row.id] : value.filter(id => id !== row.id)); setConfirmCleanup(false); } }),
               h('span', null, h('code', null, row.name), h('small', null, row.root), h('small', null, row.reason ?? '可清理 · ' + new Date(row.modifiedAt).toLocaleString('zh-CN'))),
-              h('strong', null, pretty(row.bytes)))) : h('p', { className: 'qz-muted' }, '没有符合保留期限的历史快照。')),
-            h('div', { className: 'qz-history-actions' }, h('span', { role: 'status' }, '已选 ' + selectedSnapshots.length + ' 个 · ' + pretty(selectedBytes)),
-              h('button', { id: 'qz-history-clean', className: 'qz-button', type: 'button', disabled: !history.token || !selectedSnapshots.length || historyBusy || Boolean(cleanup?.running), onClick: () => setConfirmCleanup(true) }, '清理所选')),
-            confirmCleanup ? h('div', { className: 'qz-cleanup-confirm', role: 'group', 'aria-label': '确认清理所选快照' },
+              h('strong', null, pretty(row.bytes)))) : h('p', { className: 'lf-muted' }, '没有符合保留期限的历史快照。')),
+            h('div', { className: 'lf-history-actions' }, h('span', { role: 'status' }, '已选 ' + selectedSnapshots.length + ' 个 · ' + pretty(selectedBytes)),
+              h('button', { id: 'lf-history-clean', className: 'lf-button', type: 'button', disabled: !history.token || !selectedSnapshots.length || historyBusy || Boolean(cleanup?.running), onClick: () => setConfirmCleanup(true) }, '清理所选')),
+            confirmCleanup ? h('div', { className: 'lf-cleanup-confirm', role: 'group', 'aria-label': '确认清理所选快照' },
               h('p', null, '将删除所选 ' + selectedSnapshots.length + ' 个历史快照（' + pretty(selectedBytes) + '），此操作无法撤销。聊天记录与附件不会删除。'),
-              h('div', { className: 'qz-history-actions' }, h('button', { id: 'qz-history-confirm', className: 'qz-button', type: 'button', disabled: historyBusy || Boolean(cleanup?.running), onClick: cleanSnapshots }, '确认清理'),
-                h('button', { className: 'qz-button', type: 'button', disabled: historyBusy, onClick: () => setConfirmCleanup(false) }, '取消'))) : null) : null),
-        h('footer', { className: 'qz-footer' }, h('span', null, '历史与附件完整保留'),
+              h('div', { className: 'lf-history-actions' }, h('button', { id: 'lf-history-confirm', className: 'lf-button', type: 'button', disabled: historyBusy || Boolean(cleanup?.running), onClick: cleanSnapshots }, '确认清理'),
+                h('button', { className: 'lf-button', type: 'button', disabled: historyBusy, onClick: () => setConfirmCleanup(false) }, '取消'))) : null) : null),
+        h('footer', { className: 'lf-footer' }, h('span', null, '历史与附件完整保留'),
           h('p', null, '首次打开仍需读取完整日志，长流加速历史目录重建并分批呈现正文。日志增长与实时会话事件树仍由宿主管理。')));
     }
     const apply = ctx => {

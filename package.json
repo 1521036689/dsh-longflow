@@ -1,6 +1,6 @@
 {
   "name": "dsh-longflow",
-  "version": "1.1.7",
+  "version": "1.2.0",
   "description": "长流：让 DSH 长对话轻一点。按需呈现、历史目录加速、首屏预算与自定义快照目录。",
   "type": "module",
   "license": "MIT",

@@ -6,7 +6,7 @@ import os from 'node:os';
 import { canonicalPath, scanDirectory, installSnapshotRouter, wrapEntries, isLiveNode } from '../src/core.js';
 
 test('容量扫描保留文件并报告缺失目录', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qingzhou-test-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'longflow-test-'));
   try {
     await fs.mkdir(path.join(root, 'sub'));
     await fs.writeFile(path.join(root, 'a'), Buffer.alloc(13));
@@ -20,7 +20,7 @@ test('容量扫描保留文件并报告缺失目录', async () => {
 });
 
 test('扫描跳过链接并在限制处报告未完成', async () => {
-  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'qingzhou-scan-'));
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'longflow-scan-'));
   try {
     await fs.mkdir(path.join(root, 'real'));
     await fs.writeFile(path.join(root, 'real/a'), 'hello');
@@ -45,7 +45,7 @@ test('只路由工作区快照且卸载后恢复', async () => {
   const calls = [];
   const original = async (...args) => { calls.push(args); return args[0] + '123'; };
   const fake = { mkdtemp: original };
-  const target = path.resolve('D:/dsh-qingzhou-data/snapshots');
+  const target = path.resolve('D:/dsh-longflow-data/snapshots');
   const router = installSnapshotRouter({ fs: fake, tempRoot: 'C:/Temp', target, sync() {} });
   await fake.mkdtemp(path.join('C:/Temp', 'dsh-workspace-changes-'), { encoding: 'utf8' });
   await fake.mkdtemp(path.join('C:/Temp', 'something-else-'));
@@ -116,7 +116,7 @@ test('聊天插槽卸载或重载后释放旧包装，统计只保留仍在注�
   const adapter = wrapEntries({ entries: () => entries }, 'conversation.chat.node', component => () => 'light:' + component());
   try {
     entries = [second]; adapter.refresh();
-    assert.equal(first.component, native, '已卸载的插槽不应继续持有轻舟包装');
+    assert.equal(first.component, native, '已卸载的插槽不应继续持有长流包装');
     assert.equal(second.component(), 'light:native');
     assert.equal(adapter.status().wrapped, 1, '重载次数不能累加为仍挂载的消息适配数');
     entries = []; adapter.refresh();

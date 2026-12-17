@@ -137,7 +137,7 @@ export function createEndedFoldComponents(React, preferences) {
   const Context = createContext(null);
   const idle = () => () => {}; const empty = () => undefined;
   function wrapFlow(Original) {
-    function QingzhouEndedFlow(props) {
+    function LongflowEndedFlow(props) {
       useSyncExternalStore(preferences.subscribe, preferences.getSnapshot, preferences.getSnapshot);
       const nodeStore = props.useChat(snapshot => snapshot.nodes);
       const store = useMemo(() => createEndedFoldStore(), [nodeStore]);
@@ -171,13 +171,13 @@ export function createEndedFoldComponents(React, preferences) {
       return h(Context.Provider, { value: context }, h(Original, { ...props, useGroupAction, usePresentation,
         ...(active ? { deferCollapse: false } : {}) }));
     }
-    return function QingzhouEndedFlowGate(props) {
+    return function LongflowEndedFlowGate(props) {
       return h(typeof props?.useChat === 'function' && typeof props?.useGroupAction === 'function'
-        ? QingzhouEndedFlow : Original, props);
+        ? LongflowEndedFlow : Original, props);
     };
   }
   function wrapControl(Original) {
-    function QingzhouEndedControl(props) {
+    function LongflowEndedControl(props) {
       const context = useContext(Context);
       const store = context?.store;
       const source = useMemo(() => context?.active ? context.nodeStore.processSource(props.node.key) : null,
@@ -195,22 +195,22 @@ export function createEndedFoldComponents(React, preferences) {
       }, [store, info?.turn, info?.generation, info?.label]);
       if (!context?.active || !info) return h(Original, props);
       const collapsed = store.collapsed(info.turn);
-      return h('div', { className: 'qz-ended-control', role: 'group', 'aria-label': '已结束回合的过程', 'data-qz-ended-turn': info.turn },
-        h('span', { className: 'qz-ended-label' }, h(Original, props)),
-        h('button', { className: 'qz-ended-toggle', type: 'button', 'aria-expanded': !collapsed,
+      return h('div', { className: 'lf-ended-control', role: 'group', 'aria-label': '已结束回合的过程', 'data-lf-ended-turn': info.turn },
+        h('span', { className: 'lf-ended-label' }, h(Original, props)),
+        h('button', { className: 'lf-ended-toggle', type: 'button', 'aria-expanded': !collapsed,
           'aria-label': (collapsed ? '展开' : '收起') + '第' + info.turn + '回合的过程',
           onClick: event => { event.currentTarget.focus(); store.toggle(info.turn); } },
         h('svg', { viewBox: '0 0 16 16', width: 14, height: 14, fill: 'none', 'aria-hidden': true, 'data-open': !collapsed },
           h('path', { d: 'm4 6 4 4 4-4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', strokeLinejoin: 'round' })),
         collapsed ? '展开过程' : '收起过程'));
     }
-    return function QingzhouEndedControlGate(props) {
+    return function LongflowEndedControlGate(props) {
       return h(props?.node?.kind === 'turn-process' && typeof props.node.key === 'string'
-        ? QingzhouEndedControl : Original, props);
+        ? LongflowEndedControl : Original, props);
     };
   }
   function wrapAssistant(Original) {
-    function QingzhouEndedAssistant(props) {
+    function LongflowEndedAssistant(props) {
       const context = useContext(Context);
       const active = context?.active === true;
       useSyncExternalStore(active ? context.store.subscribe : idle, active ? context.store.getSnapshot : empty,
@@ -227,8 +227,8 @@ export function createEndedFoldComponents(React, preferences) {
       return h(Original, { ...props, turnProcess: { ...process, foldable: true, open: !collapsed,
         setOpen: open => { if (open) context.store.reveal(turn); else if (!context.store.collapsed(turn)) context.store.toggle(turn); } } });
     }
-    return function QingzhouEndedAssistantGate(props) {
-      return h(props?.node?.kind === 'assistant-step' ? QingzhouEndedAssistant : Original, props);
+    return function LongflowEndedAssistantGate(props) {
+      return h(props?.node?.kind === 'assistant-step' ? LongflowEndedAssistant : Original, props);
     };
   }
   return { wrapFlow, wrapControl, wrapAssistant };

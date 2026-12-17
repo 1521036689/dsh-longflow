@@ -41,7 +41,7 @@ for (const file of [pkgFile, lockFile]) {
 const nl = String.fromCharCode(10);
 const lines = lockSource.split(nl);
 let previousPosition = -1;
-for (const name of ['dsh-qingzhou', 'dsh-longflow']) {
+for (const name of ['dsh-longflow']) {
   const index = lines.findIndex(line => line.trimEnd() === '      ' + name + ':');
   if (index < 0) continue;
   if (!lines[index + 1]?.includes('specifier: link:') || !lines[index + 2]?.includes('version: link:')) throw new Error('锁文件已有未知 ' + name + ' 配置，停止');
@@ -50,9 +50,8 @@ for (const name of ['dsh-qingzhou', 'dsh-longflow']) {
 }
 const committed = [];
 let createdLink = false;
-delete pkg.dependencies['dsh-qingzhou'];
 delete pkg.dependencies['dsh-longflow'];
-pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter(value => !['dsh-qingzhou', 'dsh-longflow'].includes(value));
+pkg.dsh.profile.bundles = pkg.dsh.profile.bundles.filter(value => value !== 'dsh-longflow');
 try {
 if (!removing) {
   pkg.dependencies['dsh-longflow'] = specifier;

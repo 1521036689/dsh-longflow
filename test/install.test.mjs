@@ -53,30 +53,11 @@ test('安装和卸载只增删长流条目，保留 desktop profile 中其它插
   assert.equal(fixture.links.has(fixture.link), false);
 });
 
-test('从仅含旧轻舟和其它插件的 profile 迁移，不依赖 dsh-workbuddy 插入点', async () => {
-  const source = await fs.readFile(new URL('../install.mjs', import.meta.url), 'utf8');
-  const root = path.resolve('D:/longflow-migration-fixture');
-  const home = path.resolve('C:/Users/longflow-migration-fixture');
-  const initialPackage = { dependencies: { 'dsh-qingzhou': 'link:../qingzhou', other: '2.0.0' }, dsh: { profile: { bundles: ['dsh-qingzhou', 'other'] } } };
-  const pkgSource = JSON.stringify(initialPackage, null, 2) + String.fromCharCode(10);
-  const lockSource = ['importers:', '  .:', '    dependencies:', '      dsh-qingzhou:', '        specifier: link:../qingzhou', '        version: link:../qingzhou', '      other:', '        specifier: 2.0.0', '        version: 2.0.0', ''].join(String.fromCharCode(10));
-  const fixture = profileHarness(source, root, home, pkgSource, lockSource);
-
-  await fixture.run([]);
-  const installed = JSON.parse(fixture.files.get(fixture.pkgFile));
-  assert.equal(installed.dependencies['dsh-qingzhou'], undefined);
-  assert.equal(installed.dependencies['dsh-longflow'], 'link:' + root.replaceAll(path.sep, '/'));
-  assert.deepEqual(installed.dsh.profile.bundles, ['other', 'dsh-longflow']);
-  assert.ok(fixture.files.get(fixture.lockFile).includes('      dsh-longflow:'));
-  assert.equal(fixture.files.get(fixture.lockFile).includes('      dsh-qingzhou:'), false);
-  assert.equal(fixture.links.has(fixture.link), true);
-});
-
 test('安装时锁文件写入或提交失败会恢复 profile 并移除本次新建链接', async () => {
   const source = await fs.readFile(new URL('../install.mjs', import.meta.url), 'utf8');
   for (const failure of ['write', 'rename']) {
-    const root = path.resolve('D:/qz-fixture');
-    const home = path.resolve('C:/Users/qz-fixture');
+    const root = path.resolve('D:/lf-fixture');
+    const home = path.resolve('C:/Users/lf-fixture');
     const profile = path.join(home, '.dsh/profiles/desktop');
     const pkgFile = path.join(profile, 'package.json');
     const lockFile = path.join(profile, 'pnpm-lock.yaml');
