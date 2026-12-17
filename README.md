@@ -17,27 +17,16 @@ Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping,
 
 ## 安装
 
-从轻舟（`dsh-qingzhou`）迁移时，先完全退出 DSH 并移除旧插件：
+从轻舟（`dsh-qingzhou`）迁移时，先完全退出 DSH。桌面 `desktop` profile 由 DSH Electron 独占，不能使用 `dsh plugin --profile desktop` 管理；请通过桌面应用内的插件入口完成迁移：
 
-```powershell
-dsh plugin --profile desktop remove dsh-qingzhou
-```
+1. 启动 DSH，打开 **插件 → 添加插件**（或插件市场中的添加入口）。
+2. 移除旧的 `dsh-qingzhou`。
+3. 从 [v1.1.6 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.6) 下载 `dsh-longflow-1.1.6.tgz`，在添加插件界面选择这个本地文件。
+4. 安装完成后重启 DSH，进入 **设置 → 长流**。
 
-随后从 GitHub tag 安装长流：
+插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。不要同时加载 `dsh-qingzhou` 和 `dsh-longflow`，否则会出现重复注册。移除旧插件不会删除设置或快照：它们仍保留于 `.dsh/qingzhou/settings.json` 与 `DSH-Qingzhou/snapshots`。
 
-```powershell
-dsh plugin --profile desktop add "git+https://github.com/1521036689/dsh-longflow.git#v1.1.6"
-```
-
-也可以直接从 [v1.1.6 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.1.6) 下载 `dsh-longflow-1.1.6.tgz`，然后运行：
-
-```powershell
-dsh plugin --profile desktop add ./dsh-longflow-1.1.6.tgz
-```
-
-重启 DSH，进入 **设置 → 长流**。插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。请使用已适配版本对应的 CLI；`desktop` profile 由桌面端使用，安装前需完全退出应用。移除旧插件不会删除设置或快照：它们仍保留于 `.dsh/qingzhou/settings.json` 与 `DSH-Qingzhou/snapshots`。
-
-卸载长流同样先退出 DSH，再运行 `dsh plugin --profile desktop remove dsh-longflow`。
+卸载长流时，在 DSH 的插件管理界面移除 `dsh-longflow`；`dsh plugin --profile desktop` 仅适用于由 CLI 管理的其它 profile。
 
 ## 功能
 
