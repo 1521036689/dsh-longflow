@@ -88,6 +88,27 @@ test('重复投影不广播，退订后不保留监听器', () => {
   stop(); store.toggle(3); assert.equal(changed, 1);
 });
 
+test('界面合并同一任务内的收起更新，首次挂载多回合只广播一次', async () => {
+  const store = createEndedFoldStore({ coalesce: true }); let changed = 0;
+  store.subscribe(() => changed++);
+  for (let turn = 0; turn < 64; turn++) {
+    store.update({ turn, generation: 'mounted:' + turn, label: '已完成 · 含补充输入', autoCollapse: true });
+  }
+  assert.equal(store.getSnapshot(), 0, '挂载阶段不逐条同步通知整张列表');
+  assert.equal(changed, 0);
+  await Promise.resolve();
+  assert.equal(store.getSnapshot(), 1);
+  assert.equal(changed, 1, '同一微任务内 64 次首次登记合并成一次广播');
+  assert.equal(store.collapsed(0), true); assert.equal(store.collapsed(63), true);
+
+  store.toggle(0); store.reveal(1); store.toggle(1); store.setActive(false);
+  await Promise.resolve();
+  assert.equal(changed, 2, '连续交互也只广播一次最终状态');
+  assert.equal(store.collapsed(0), false); assert.equal(store.collapsed(1), false);
+  store.clear(); await Promise.resolve();
+  assert.equal(changed, 3);
+});
+
 test('最终答复边界决定中间回复隐藏；缺少最终答复时保留部分回复', () => {
   const { presentation } = fixture('error');
   const nodes = new Map();

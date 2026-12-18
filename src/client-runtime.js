@@ -8,8 +8,8 @@ window.__ModuleLoader__.load({
     try { flush = require('react-dom').flushSync ?? flush; } catch {}
     /* RENDER_CORE */
     const BASE = '/plugins/dsh-longflow';
-    const VERSION = '1.2.0';
-    let enabled = false;
+    const VERSION = '1.2.1';
+    let enabled = true;
     let manualFold = false;
     let overscan = 900;
     let full = false;
@@ -23,6 +23,17 @@ window.__ModuleLoader__.load({
     const listeners = new Set();
     const rows = new Map();
     const observers = new Set();
+    const scrollRoots = new WeakMap();
+    const heightCache = new Map();
+    const resizeCallbacks = new Map();
+    let sharedResizeObserver = null;
+    const pendingWake = new Set();
+    const pendingSleep = new Set();
+    let workHandle = 0;
+    const FRAME_WORK_MS = 6;
+    const MAX_CACHED_HEIGHTS = 4096;
+    const now = () => typeof performance !== 'undefined' && typeof performance.now === 'function' ? performance.now() : Date.now();
+    const requestFrame = fn => typeof requestAnimationFrame === 'function' ? requestAnimationFrame(fn) : setTimeout(() => fn(now()), 16);
     const subscribe = fn => { listeners.add(fn); return () => listeners.delete(fn); };
     const notify = () => { revision++; for (const fn of listeners) fn(); };
     const applyEnabled = value => { if (enabled !== value) { enabled = value; notify(); } };
@@ -78,12 +89,107 @@ window.__ModuleLoader__.load({
       }
     }
     function scrollRoot(element) {
+      const trail = [];
       let parent = element.parentElement;
       while (parent && parent !== document.body) {
-        if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY) && parent.clientHeight > 0) return parent;
+        const cached = scrollRoots.get(parent);
+        if (cached !== undefined) {
+          for (const item of trail) scrollRoots.set(item, cached);
+          return cached;
+        }
+        trail.push(parent);
+        if (/(auto|scroll)/.test(getComputedStyle(parent).overflowY) && parent.clientHeight > 0) {
+          for (const item of trail) scrollRoots.set(item, parent);
+          return parent;
+        }
         parent = parent.parentElement;
       }
       return null;
+    }
+    function nearViewport(element, root, margin) {
+      if (!root) return true;
+      const item = element.getBoundingClientRect();
+      const viewport = root.getBoundingClientRect();
+      if (!(viewport.height > 0)) return true;
+      return item.bottom >= viewport.top - margin && item.top <= viewport.bottom + margin;
+    }
+    function estimateHeight(node) {
+      let chars = 0; let lines = 0;
+      const blocks = Array.isArray(node?.data?.blocks) ? node.data.blocks
+        : Array.isArray(node?.data?.content) ? node.data.content : [];
+      for (const block of blocks) {
+        if (typeof block?.text === 'string') {
+          chars += block.text.length;
+          lines += block.text.split('\n').length - 1;
+        }
+      }
+      if (node?.kind === 'assistant-step') {
+        return Math.max(96, Math.min(2400, 72 + Math.ceil(chars / 52) * 20 + lines * 20));
+      }
+      if (node?.kind === 'user' || node?.kind === 'steering') {
+        return Math.max(64, Math.min(1400, 56 + Math.ceil(chars / 46) * 20 + lines * 20));
+      }
+      if (node?.kind === 'turn-tail') return 48;
+      if (['turn-trigger', 'context', 'system-prompt', 'model-retry', 'turn-process'].includes(node?.kind)) return 72;
+      return 112;
+    }
+    function cachedHeightKey(node, props) {
+      if (typeof node?.key !== 'string' || !node.key) return null;
+      return String(props?.sessionId ?? '') + '\u0000' + node.key;
+    }
+    function readCachedHeight(key) {
+      if (key === null || !heightCache.has(key)) return undefined;
+      const value = heightCache.get(key);
+      heightCache.delete(key); heightCache.set(key, value);
+      return value;
+    }
+    function rememberHeight(key, value) {
+      if (key === null || !Number.isFinite(value) || value <= 0) return;
+      if (heightCache.has(key)) heightCache.delete(key);
+      heightCache.set(key, value);
+      if (heightCache.size > MAX_CACHED_HEIGHTS) heightCache.delete(heightCache.keys().next().value);
+    }
+    function watchHeight(element, callback) {
+      if (typeof ResizeObserver !== 'function') return () => {};
+      if (!sharedResizeObserver) {
+        sharedResizeObserver = new ResizeObserver(entries => {
+          for (const entry of entries ?? []) resizeCallbacks.get(entry.target)?.(entry.target);
+        });
+      }
+      resizeCallbacks.set(element, callback); sharedResizeObserver.observe(element);
+      return () => {
+        if (resizeCallbacks.get(element) !== callback) return;
+        resizeCallbacks.delete(element);
+        sharedResizeObserver?.unobserve?.(element);
+        if (!resizeCallbacks.size && sharedResizeObserver) { sharedResizeObserver.disconnect(); sharedResizeObserver = null; }
+      };
+    }
+    function scheduleWork() {
+      if (!workHandle) workHandle = requestFrame(pumpWork);
+    }
+    function requestAwake(record) {
+      pendingSleep.delete(record);
+      if (record.awake || !record.allowed) return;
+      pendingWake.add(record); scheduleWork();
+    }
+    function requestSleep(record) {
+      pendingWake.delete(record);
+      if (!record.awake || !record.allowed) return;
+      pendingSleep.add(record); scheduleWork();
+    }
+    function pumpWork() {
+      workHandle = 0;
+      const started = now();
+      while (pendingWake.size || pendingSleep.size) {
+        const waking = pendingWake.size > 0;
+        const queue = waking ? pendingWake : pendingSleep;
+        const record = queue.values().next().value; queue.delete(record);
+        if (!record.active || record.awake === waking) continue;
+        if (!waking && (!record.allowed || protectedContent(record.element))) continue;
+        try { flush(() => record.setAwake(waking)); } catch {}
+        if (now() - started >= FRAME_WORK_MS) break;
+      }
+      if (pendingWake.size || pendingSleep.size) scheduleWork();
     }
     function observe(element, callback) {
       const root = scrollRoot(element);
@@ -120,39 +226,63 @@ window.__ModuleLoader__.load({
       function LongflowMessage(props) {
         useSyncExternalStore(subscribe, () => revision, () => revision);
         const ref = useRef(null);
+        const node = props.node;
+        const messageKey = cachedHeightKey(node, props);
         const height = useRef(0);
-        const [awake, setAwake] = useState(true);
-        const live = isLiveNode(props.node);
+        if (!height.current) height.current = readCachedHeight(messageKey) ?? estimateHeight(node);
+        const [awake, setAwake] = useState(false);
+        const recordRef = useRef(null);
+        if (!recordRef.current) recordRef.current = { active: false, element: null, awake: false, sleeping: false, allowed: false, setAwake: null };
+        const record = recordRef.current;
+        const live = isLiveNode(node);
         const allowed = enabled && !full && !live;
         const sleeping = allowed && !awake;
+        record.awake = awake; record.sleeping = sleeping; record.allowed = allowed; record.setAwake = setAwake;
         useLayoutEffect(() => {
           const element = ref.current;
           if (!element) return;
-          rows.set(element, { sleeping });
-          return () => rows.delete(element);
-        }, [sleeping]);
+          record.active = true; record.element = element; rows.set(element, record);
+          return () => {
+            record.active = false; pendingWake.delete(record); pendingSleep.delete(record);
+            if (rows.get(element) === record) rows.delete(element);
+          };
+        }, []);
         useLayoutEffect(() => {
           const element = ref.current;
           if (!element || sleeping) return;
-          const measure = () => { const size = element.getBoundingClientRect().height; if (size > 0) height.current = size; };
+          const measure = () => {
+            const size = element.getBoundingClientRect().height;
+            if (size > 0) { height.current = size; rememberHeight(messageKey, size); }
+          };
           measure();
-          const observer = new ResizeObserver(measure); observer.observe(element);
-          return () => observer.disconnect();
-        }, [sleeping]);
+          return watchHeight(element, measure);
+        }, [sleeping, messageKey]);
+        useLayoutEffect(() => {
+          const element = ref.current;
+          if (!element || !allowed || !sleeping) return;
+          // Resolve the first paint from placeholder geometry. Only the
+          // viewport neighbourhood mounts rich content on open/switch/page.
+          if (nearViewport(element, scrollRoot(element), overscan)) setAwake(true);
+        }, [allowed, sleeping, overscan]);
         useEffect(() => {
           const element = ref.current;
-          if (!element || !allowed || typeof IntersectionObserver !== 'function') { setAwake(true); return; }
-          return observe(element, visible => {
-            if (visible || protectedContent(element) || height.current <= 0) setAwake(true);
-            else { height.current = element.getBoundingClientRect().height || height.current; setAwake(false); }
+          if (!element || !allowed || typeof IntersectionObserver !== 'function') return;
+          const stop = observe(element, visible => {
+            const current = recordRef.current;
+            if (!current.active) return;
+            if (visible) requestAwake(current);
+            else if (current.awake && current.allowed && !protectedContent(element) && height.current > 0) requestSleep(current);
           });
+          return () => {
+            stop(); pendingWake.delete(recordRef.current); pendingSleep.delete(recordRef.current);
+          };
         }, [allowed, overscan]);
         return h('div', {
           ref, className: 'lf-message', 'data-lf-state': sleeping ? 'sleep' : 'awake',
-          style: sleeping ? { height: height.current + 'px' } : undefined,
+          style: sleeping ? { height: Math.max(1, height.current) + 'px' } : undefined,
           tabIndex: sleeping ? 0 : -1,
           'aria-label': sleeping ? '历史内容，滚动到此处自动加载' : undefined,
-          onFocus: () => setAwake(true),
+          onFocus: () => { pendingSleep.delete(record); flush(() => setAwake(true)); },
         }, sleeping ? null : h(EndedControl && props.node?.kind === 'turn-process' ? EndedControl
           : EndedAssistant && props.node?.kind === 'assistant-step' ? EndedAssistant : Original, props));
       }

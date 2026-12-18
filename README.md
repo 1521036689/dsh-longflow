@@ -1,13 +1,13 @@
 <p align="center"><img src="assets/cover.svg" alt="长流 Longflow · 让长对话轻一点" width="100%"></p>
 
 <p align="center">
-  <a href="https://github.com/1521036689/dsh-longflow/releases/tag/v1.2.0">v1.2.0</a> ·
+  <a href="https://github.com/1521036689/dsh-longflow/releases/tag/v1.2.1">v1.2.1</a> ·
   <a href="https://github.com/topics/dsh-plugin">DSH 插件</a> ·
   <a href="LICENSE">MIT</a> ·
   <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-长流（Longflow）是一个 DeepSeek Harness（DSH）社区插件。长对话中暂时看不到的富内容可以休眠，滚回时恢复；历史目录、首屏消息和工作区快照也有各自的减负开关。
+长流（Longflow）是一个 DeepSeek Harness（DSH）社区插件。长对话中暂时看不到的富内容可以休眠，滚回时按帧预算分批恢复；切换会话只挂载视口邻域的富内容，历史目录、首屏消息和工作区快照也有各自的减负开关。
 
 Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping, faster history outline rebuilds, smaller opening batches, and configurable directories for new workspace snapshots.
 
@@ -22,7 +22,7 @@ Longflow is a community plugin for DeepSeek Harness: offscreen content sleeping,
 全局 CLI 安装 rc.4 后，用 `dsh plugin --profile web add <本地 tgz 路径>` 安装下载的本地安装包（示例）：
 
 ```powershell
-dsh plugin --profile web add "dsh-longflow@file:C:/你的下载目录/dsh-longflow-1.2.0.tgz"
+dsh plugin --profile web add "dsh-longflow@file:C:/你的下载目录/dsh-longflow-1.2.1.tgz"
 ```
 
 随后重启网页版服务，打开 `浏览器访问地址 → 设置 → 长流` 确认插件面板即可。桌面 `desktop` profile 由 DSH Electron 独占，不能直接用 `dsh plugin --profile desktop` 管理；请在桌面应用内通过 **插件 → 添加插件** 选择下载的本地安装包，或使用桌面随包 CLI 中的插件管理入口。
@@ -30,7 +30,7 @@ dsh plugin --profile web add "dsh-longflow@file:C:/你的下载目录/dsh-longfl
 ### 桌面版
 
 1. 启动 DSH，打开 **插件 → 添加插件**（或插件市场中的添加入口）。
-2. 从 [v1.2.0 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.2.0) 下载 `dsh-longflow-1.2.0.tgz`，在添加插件界面选择这个本地文件。
+2. 从 [v1.2.1 Release](https://github.com/1521036689/dsh-longflow/releases/tag/v1.2.1) 下载 `dsh-longflow-1.2.1.tgz`，在添加插件界面选择这个本地文件。
 3. 安装完成后重启 DSH，进入 **设置 → 长流**。
 
 插件包已包含构建好的 `client.js`，无需单独构建或增加运行依赖。
@@ -46,6 +46,8 @@ dsh plugin --profile web add "dsh-longflow@file:C:/你的下载目录/dsh-longfl
 | 回答结束后收起工作步骤 | 结束后收起中间回复、工具与思考，仅显示最终答复；保留输入、错误和耗时。结束或最终答复边界不明确时保留部分内容，可手动展开或搜索恢复。 |
 | 首屏消息预算 | 24 / 50 / 原生三档，默认 24；下次打开或重连生效。按原生消息事件计数，向上翻页仍可读取更早历史。 |
 | 滚动预加载 | 节省内存 / 均衡 / 滚动优先，分别为 350 / 900 / 1600px；默认均衡，修改后即时应用。 |
+| 帧预算恢复 | 向上翻页或切回会话时，离屏内容以轻量占位完成首帧；进入预加载范围后按约 6ms 的每帧预算分批挂载，快速跳过整页不会在同一帧集中渲染。 |
+| 合并收起刷新 | 同一批挂载的结束回合控制行共享一次订阅刷新，减少切换会话时的重复渲染。 |
 | 历史目录加速 | 在已验证的 RC5 投影接口中优化同步冷重建；RC1–RC4 接口不同，自动保留原生实现。实时事件继续使用宿主逻辑。 |
 | 按需诊断 | 手动采样 8 秒，查看长任务、阻塞合计和最长帧间隔；复制诊断仅含白名单统计。 |
 | 扫描用量 | 按需统计会话、附件、插件数据、缓存及新快照；只读、有界、不跟随链接，明确报告缺失或未完成。 |

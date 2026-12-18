@@ -10,7 +10,7 @@ import { createSnapshotManager } from './src/snapshots.js';
 
 export const name = 'dsh-longflow';
 export const inject = ['webServer'];
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 const BASE = '/plugins/dsh-longflow';
 const defaults = { enabled: true, manualFold: true, snapshotEnabled: true, snapshotDirectory: '', fastOutline: true, initialMessages: 24, overscan: 900 };
 

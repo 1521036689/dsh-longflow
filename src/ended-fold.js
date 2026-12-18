@@ -24,9 +24,16 @@ export function endedTurnInfo(node, presentation) {
 }
 
 /** 每个聊天flow拥有独立的临时选择；不持久化或修改原生回合。 */
-export function createEndedFoldStore() {
+export function createEndedFoldStore({ coalesce = false } = {}) {
   const records = new Map(); const listeners = new Set(); let revision = 0; let active = true;
-  const notify = () => { revision++; for (const fn of listeners) fn(); };
+  let scheduled = false;
+  const flush = () => { scheduled = false; revision++; for (const fn of [...listeners]) fn(); };
+  const notify = () => {
+    if (!coalesce) { flush(); return; }
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => { if (scheduled) flush(); });
+  };
   const reveal = turn => { const row = records.get(turn); if (row?.collapsed) { records.set(turn, { ...row, collapsed: false }); notify(); } };
   return {
     subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); },
@@ -140,7 +147,7 @@ export function createEndedFoldComponents(React, preferences) {
     function LongflowEndedFlow(props) {
       useSyncExternalStore(preferences.subscribe, preferences.getSnapshot, preferences.getSnapshot);
       const nodeStore = props.useChat(snapshot => snapshot.nodes);
-      const store = useMemo(() => createEndedFoldStore(), [nodeStore]);
+      const store = useMemo(() => createEndedFoldStore({ coalesce: true }), [nodeStore]);
       const active = preferences.active();
       useLayoutEffect(() => { store.setActive(active); }, [store, active]);
       const nativeAction = props.useGroupAction;
@@ -194,7 +201,10 @@ export function createEndedFoldComponents(React, preferences) {
         return () => store.remove(info.turn, info.generation);
       }, [store, info?.turn, info?.generation, info?.label]);
       if (!context?.active || !info) return h(Original, props);
-      const collapsed = store.collapsed(info.turn);
+      // First mount is already collapsed by the active policy; show that
+      // state immediately instead of flashing an open control until the
+      // coalesced store notification arrives.
+      const collapsed = store.collapsed(info.turn) || (context.active && info.autoCollapse && !store.has(info.turn));
       return h('div', { className: 'lf-ended-control', role: 'group', 'aria-label': '已结束回合的过程', 'data-lf-ended-turn': info.turn },
         h('span', { className: 'lf-ended-label' }, h(Original, props)),
         h('button', { className: 'lf-ended-toggle', type: 'button', 'aria-expanded': !collapsed,

@@ -2,42 +2,29 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
+import { createClientHarness } from './client-harness.mjs';
 
 test('跨消息选区的中间消息离屏后仍保留，普通消息可以休眠', async () => {
-  const source = await fs.readFile(new URL('../client.js', import.meta.url), 'utf8');
   for (const selected of [true, false]) {
-    let definition;
-    let intersect;
-    const awake = [];
-    const body = {};
-    const element = { parentElement: body, contains: () => false, getBoundingClientRect: () => ({ height: 48 }) };
-    const entry = { component: () => null };
-    const selection = {
-      isCollapsed: !selected, anchorNode: {}, focusNode: {}, rangeCount: 1,
-      getRangeAt: () => ({ intersectsNode: node => node === element }),
-    };
-    const react = {
-      createElement: (type, props, ...children) => ({ type, props, children }),
-      useState: value => [value, value => awake.push(value)], useRef: () => ({ current: element }),
-      useEffect: run => run(), useLayoutEffect: run => run(), useSyncExternalStore() {},
-    };
-    const document = { body, activeElement: {}, head: { append() {} },
-      createElement: () => ({ dataset: {}, remove() {} }), addEventListener() {}, removeEventListener() {} };
-    vm.runInNewContext(source, {
-      window: { __DSH_BOOT__: { release: { version: '0.2.2-rc.5' } },
-        __ModuleLoader__: { load: value => { definition = value; } }, getSelection: () => selection },
-      document, AbortController, setTimeout, clearTimeout, console: { info() {}, warn() {} },
-      fetch: async () => ({ ok: true, json: async () => ({ settings: { enabled: true } }) }),
-      IntersectionObserver: class { constructor(callback) { intersect = callback; } observe() {} unobserve() {} disconnect() {} },
-      ResizeObserver: class { observe() {} disconnect() {} },
-    });
-    const plugin = definition.factory(name => { if (name === 'react') return react; throw new Error(name); });
-    const dispose = plugin.apply({ slots: { entries: () => [entry], inject: () => () => {} }, on: () => () => {} });
-    await new Promise(setImmediate);
-    entry.component({ node: { location: { kind: 'turn', turn: { status: 'closed' } } } });
-    intersect([{ target: element, isIntersecting: false }]);
-    assert.equal(awake.at(-1), selected, selected ? '中间节点与 Range 相交时不能卸载' : '没有选区的历史消息应能卸载');
-    dispose();
+    const harness = await createClientHarness();
+    try {
+      let top = 0;
+      const node = { key: 'selection-' + selected, kind: 'assistant-step', data: { blocks: [] },
+        location: { kind: 'step', turn: { turn: 0, status: 'closed' } } };
+      const instance = harness.mount(harness.entry.component, { node, sessionId: 'selection' },
+        { rect: () => ({ top, bottom: top + 96, height: 96 }) });
+      assert.equal(instance.output.children[0]?.type, harness.native, '视口内的历史消息应正常呈现');
+      top = 2000;
+      harness.setSelection(selected
+        ? { isCollapsed: false, anchorNode: {}, focusNode: {}, rangeCount: 1, getRangeAt: () => ({ intersectsNode: () => true }) }
+        : { isCollapsed: true });
+      harness.intersect([[instance.element, false]]);
+      harness.stepFrame();
+      assert.equal(instance.output.children[0]?.type === harness.native, selected,
+        selected ? '中间节点与 Range 相交时不能卸载' : '没有选区的历史消息应能卸载');
+    } finally {
+      harness.dispose();
+    }
   }
 });
 
