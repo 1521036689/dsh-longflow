@@ -1,7 +1,7 @@
 {
   "name": "dsh-longflow",
-  "version": "1.2.2",
-  "description": "长流：让 DSH 长对话轻一点。按需呈现、历史目录加速、首屏预算与自定义快照目录。",
+  "version": "1.3.0",
+  "description": "长流：DSH 长对话与存储工具箱。首屏消息预算、自定义快照目录、用量扫描与按需诊断。",
   "type": "module",
   "license": "MIT",
   "author": "1521036689",
@@ -10,7 +10,7 @@
   "homepage": "https://github.com/1521036689/dsh-longflow#readme",
   "repository": {"type": "git", "url": "git+https://github.com/1521036689/dsh-longflow.git"},
   "bugs": {"url": "https://github.com/1521036689/dsh-longflow/issues"},
-  "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "cordis", "performance", "snapshots", "longflow"],
+  "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "cordis", "performance", "snapshots", "storage", "longflow"],
   "engines": {"node": ">=22.15.0", "dsh": "0.2.2-rc.5 || 0.3.0-rc.1 || 0.3.0-rc.2 || 0.3.0-rc.3 || 0.3.0-rc.4"},
   "exports": {
     ".": "./host.js",

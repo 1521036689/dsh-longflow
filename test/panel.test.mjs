@@ -143,16 +143,20 @@ test('RC4 由宿主管理消息、折叠和滚动，长流不替换聊天插槽'
     assert.equal(entries['conversation.chat.node'][0].component, NativeNode, '插槽刷新后也不能重新叠加消息休眠');
     assert.equal(entries['conversation.chat.flow'][0].component, NativeFlow, '不能覆盖用户的回复显示与收起策略');
     const content = text(ui.render());
-    assert.match(content, /沿用宿主原生呈现/);
-    assert.match(content, /不再叠加第二套消息休眠/);
-    assert.doesNotMatch(content, /轻量呈现已开启|等待聊天界面/);
+    assert.match(content, /DSH 原生呈现已接管/);
+    assert.match(content, /消息内容、折叠与滚动交给宿主/);
+    for (const label of ['首屏预算', '快照目录', '用量扫描', '按需诊断']) assert.match(content, new RegExp(label));
+    assert.match(content, /辅助，不接管聊天/);
+    assert.doesNotMatch(content, /轻量呈现已开启|等待聊天界面|沿用宿主原生呈现|第二套消息休眠/);
     assert.equal(find(ui.render(), node => node.props.role === 'alert'), undefined);
-    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false);
-    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.disabled, true);
-    assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.disabled, true);
-    assert.equal(find(ui.render(), node => node.props.id === 'lf-ended-fold').props.disabled, true);
-    assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 350, '保留用户原有档位，回到旧宿主时仍可使用');
+    for (const id of ['lf-render', 'lf-overscan', 'lf-outline', 'lf-ended-fold']) {
+      assert.equal(find(ui.render(), node => node.props.id === id), undefined, '精简模式不再展示宿主已接管或未启用的控件：' + id);
+    }
+    assert.doesNotMatch(content, /滚动预加载|历史目录加速|回答结束后收起工作步骤/, '文案也不能继续兜售旧渲染功能');
     assert.equal(find(ui.render(), node => node.props.id === 'lf-initial').props.disabled, false, '首屏消息预算仍可使用');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-snapshots').props.disabled, false, '快照目录仍可使用');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-history-load').props.disabled, false, '历史快照仍可查看');
+    assert.ok(find(ui.render(), node => node.type === 'button' && text(node).includes('采样')), '按需诊断仍可使用');
   } finally { ui.close(); }
 });
 

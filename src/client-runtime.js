@@ -8,7 +8,7 @@ window.__ModuleLoader__.load({
     try { flush = require('react-dom').flushSync ?? flush; } catch {}
     /* RENDER_CORE */
     const BASE = '/plugins/dsh-longflow';
-    const VERSION = '1.2.2';
+    const VERSION = '1.3.0';
     let enabled = true;
     let manualFold = false;
     let overscan = 900;
@@ -438,40 +438,47 @@ window.__ModuleLoader__.load({
         ?? (foldReason ? '回合折叠未就绪：' + foldReason : null);
       return h('main', { className: 'lf-panel', 'aria-busy': busy || (!data && !loadError) },
         h('header', { className: 'lf-heading' }, h('div', { className: 'lf-mark' }, h(Mark)),
-          h('div', null, h('div', { className: 'lf-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '长流'), h('p', null, '让长对话轻一点。')),
+          h('div', null, h('div', { className: 'lf-eyebrow' }, 'DSH · 长对话与存储'), h('h1', null, '长流'), h('p', null, '管好入口、快照与存储。')),
           h('span', { className: 'lf-version' }, 'v' + VERSION)),
         note ? h('div', { className: 'lf-alert', role: 'alert' }, note) : null,
         !data || loadError ? h('div', { className: 'lf-load-status', role: 'status' },
           !data && !loadError ? '正在读取设置…' : '读取未完成，可重新读取设置。',
           h('button', { id: 'lf-retry', className: 'lf-button', type: 'button', disabled: busy, onClick: reload }, '重新读取')) : null,
-        h('section', { className: 'lf-hero', 'aria-label': '对话呈现状态' },
-          h('div', { className: 'lf-hero-top' }, h('span', { className: 'lf-status' }, h('i', { 'data-active': optimized }),
-            hostNative ? '沿用宿主原生呈现' : full ? '完整呈现中' : optimized ? '轻量呈现已开启' : enabled ? '等待聊天界面' : '使用原生呈现'),
-            h(Switch, { id: 'lf-render', label: '轻量呈现', checked: hostNative ? false : enabled, disabled: busy || !data || hostNative, onChange: value => change({ enabled: value }) })),
-          h('div', { className: 'lf-reading' }, h('strong', null, hostNative ? '原生' : metrics.sleeping),
-            h('span', null, hostNative ? '消息呈现由宿主管理' : '条历史内容正在休息'),
-            h('small', null, hostNative ? '长流不额外挂载或卸载消息内容' : '当前已挂载 ' + (metrics.total - metrics.sleeping) + ' / ' + metrics.total + ' 条消息内容')),
-          h('p', null, hostNative ? '当前宿主已自行管理消息挂载、折叠与滚动位置；长流保留首屏预算、快照与诊断，不再叠加第二套消息休眠。'
-            : '屏幕外的已结束消息按需加载。滚回时，内容会自动恢复。'),
-          h('div', { className: 'lf-hero-actions' }, hostNative ? h('span', null, '消息正文、工作步骤与回复显示沿用宿主偏好')
-            : h('button', { className: 'lf-button', onClick: () => setFull(!full) }, full ? '恢复轻量呈现' : '切换完整呈现'),
-          hostNative ? null : h('span', null, 'Ctrl + F 或跨屏选择会切换到完整呈现'))),
+        hostNative ? h('section', { className: 'lf-hero lf-hero-native', 'aria-label': '当前运行方式' },
+          h('div', { className: 'lf-hero-top' }, h('span', { className: 'lf-status' }, h('i', { 'data-active': true }), 'DSH 原生呈现已接管')),
+          h('p', { className: 'lf-hero-lead' }, '消息内容、折叠与滚动交给宿主；长流专注四件仍有用的事。'),
+          h('div', { className: 'lf-native-tools', 'aria-label': '长流保留的功能' },
+            h('span', null, h('b', null, '首屏预算'), '少预取一些消息事件'),
+            h('span', null, h('b', null, '快照目录'), '给新快照换个位置'),
+            h('span', null, h('b', null, '用量扫描'), '看清空间花在哪里'),
+            h('span', null, h('b', null, '按需诊断'), '卡顿时再留线索')) )
+          : h('section', { className: 'lf-hero', 'aria-label': '对话呈现状态' },
+            h('div', { className: 'lf-hero-top' }, h('span', { className: 'lf-status' }, h('i', { 'data-active': optimized }),
+              full ? '完整呈现中' : optimized ? '轻量呈现已开启' : enabled ? '等待聊天界面' : '使用原生呈现'),
+              h(Switch, { id: 'lf-render', label: '轻量呈现', checked: enabled, disabled: busy || !data, onChange: value => change({ enabled: value }) })),
+            h('div', { className: 'lf-reading' }, h('strong', null, metrics.sleeping), h('span', null, '条历史内容正在休息'),
+              h('small', null, '当前已挂载 ' + (metrics.total - metrics.sleeping) + ' / ' + metrics.total + ' 条消息内容')),
+            h('p', null, '屏幕外的已结束消息按需加载。滚回时，内容会自动恢复。'),
+            h('div', { className: 'lf-hero-actions' }, h('button', { className: 'lf-button', onClick: () => setFull(!full) }, full ? '恢复轻量呈现' : '切换完整呈现'),
+              h('span', null, 'Ctrl + F 或跨屏选择会切换到完整呈现'))),
         h('section', { className: 'lf-tuning', 'aria-label': '长对话调节' },
-          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '更快进入，慢慢展开'), h('p', null, '按阅读习惯调节，历史始终可以继续向上加载。'))),
+          h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, hostNative ? '打开时，轻一点' : '更快进入，慢慢展开'),
+            h('p', null, hostNative ? '只控制下次打开时预取多少条消息事件；后续翻页与折叠仍由 DSH 原生处理。' : '按阅读习惯调节，历史始终可以继续向上加载。'))),
           h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-initial' }, '首屏消息预算'), h('p', null, '下次打开时生效；按消息事件计数，界面内容条数可能更多。')),
             h('select', { id: 'lf-initial', value: data?.settings.initialMessages ?? 24, disabled: busy || !data, onChange: event => change({ initialMessages: Number(event.target.value) }) },
               h('option', { value: 24 }, '轻盈 · 24 条'), h('option', { value: 50 }, '宽裕 · 50 条'), h('option', { value: 0 }, '沿用原生'))),
-          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-overscan' }, '滚动预加载'), h('p', null, hostNative ? '此宿主由原生管理滚动邻域，不再使用长流预加载档位。' : '预加载越远，滚回越从容，也会多占一些内存。')),
-            h('select', { id: 'lf-overscan', value: data?.settings.overscan ?? 900, disabled: busy || !data || hostNative, onChange: event => change({ overscan: Number(event.target.value) }) },
-              h('option', { value: 350 }, '节省内存'), h('option', { value: 900 }, '均衡'), h('option', { value: 1600 }, '滚动优先'))),
-          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-outline' }, '历史目录加速'),
-            h('p', null, data?.performance?.outline?.active ? '本次已加速 ' + ((data.performance.outline.builds ?? 0) + (data.performance.outline.restores ?? 0)) + ' 次重建 · 实时更新沿用原生' : data?.performance?.outline?.reason ?? '等待宿主接口')),
-            h(Switch, { id: 'lf-outline', label: '历史目录加速', checked: Boolean(data?.settings.fastOutline), disabled: busy || !data, onChange: value => change({ fastOutline: value }) })),
-          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-ended-fold' }, '回答结束后收起工作步骤'),
-            h('p', null, hostNative ? '此宿主由原生策略管理折叠；长流保留用户选择的回复显示，不强制收起。' : '收起后仅显示最终回复，失败或含补充输入的回合也可展开。没有最终回复时保留部分答复；输入与错误提示继续显示。')),
-            h(Switch, { id: 'lf-ended-fold', label: '回答结束后收起工作步骤', checked: hostNative ? false : data?.settings.manualFold !== false, disabled: busy || !data || hostNative, onChange: value => change({ manualFold: value }) })),
+          hostNative ? null : h(React.Fragment, null,
+            h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-overscan' }, '滚动预加载'), h('p', null, '预加载越远，滚回越从容，也会多占一些内存。')),
+              h('select', { id: 'lf-overscan', value: data?.settings.overscan ?? 900, disabled: busy || !data, onChange: event => change({ overscan: Number(event.target.value) }) },
+                h('option', { value: 350 }, '节省内存'), h('option', { value: 900 }, '均衡'), h('option', { value: 1600 }, '滚动优先'))),
+            h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-outline' }, '历史目录加速'),
+              h('p', null, data?.performance?.outline?.active ? '本次已加速 ' + ((data.performance.outline.builds ?? 0) + (data.performance.outline.restores ?? 0)) + ' 次重建 · 实时更新沿用原生' : data?.performance?.outline?.reason ?? '等待宿主接口')),
+              h(Switch, { id: 'lf-outline', label: '历史目录加速', checked: Boolean(data?.settings.fastOutline), disabled: busy || !data, onChange: value => change({ fastOutline: value }) })),
+            h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-ended-fold' }, '回答结束后收起工作步骤'),
+              h('p', null, '收起后仅显示最终回复，失败或含补充输入的回合也可展开。没有最终回复时保留部分答复；输入与错误提示继续显示。')),
+              h(Switch, { id: 'lf-ended-fold', label: '回答结束后收起工作步骤', checked: data?.settings.manualFold !== false, disabled: busy || !data, onChange: value => change({ manualFold: value }) }))),
           h('p', { className: 'lf-muted' }, data?.performance?.opening?.active
-            ? '首屏分批已就绪 · 本次命中 ' + (data.performance.opening.limited ?? 0) + ' 次'
+            ? '首屏预算已生效 · 本次命中 ' + (data.performance.opening.limited ?? 0) + ' 次'
             : data?.performance?.opening?.reason ?? '等待聊天打开服务')),
         h('section', { className: 'lf-diagnostics', 'aria-label': '流畅度诊断' },
           h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '卡顿，留个线索'), h('p', null, '手动采样当前界面 8 秒，不计算模型等待时间。')),
@@ -542,8 +549,9 @@ window.__ModuleLoader__.load({
               h('p', null, '将删除所选 ' + selectedSnapshots.length + ' 个历史快照（' + pretty(selectedBytes) + '），此操作无法撤销。聊天记录与附件不会删除。'),
               h('div', { className: 'lf-history-actions' }, h('button', { id: 'lf-history-confirm', className: 'lf-button', type: 'button', disabled: historyBusy || Boolean(cleanup?.running), onClick: cleanSnapshots }, '确认清理'),
                 h('button', { className: 'lf-button', type: 'button', disabled: historyBusy, onClick: () => setConfirmCleanup(false) }, '取消'))) : null) : null),
-        h('footer', { className: 'lf-footer' }, h('span', null, '历史与附件完整保留'),
-          h('p', null, '首次打开仍需读取完整日志，长流加速历史目录重建并分批呈现正文。日志增长与实时会话事件树仍由宿主管理。')));
+        h('footer', { className: 'lf-footer' }, h('span', null, hostNative ? '辅助，不接管聊天' : '历史与附件完整保留'),
+          hostNative ? h('p', null, 'RC4 的消息正文、折叠与滚动均由宿主管理；首屏预算只减少打开时的消息事件数量。原始历史与附件完整保留，回复显示沿用 DSH 设置。')
+            : h('p', null, '首次打开仍需读取完整日志，旧宿主上的长流按需恢复离屏内容。日志增长与实时会话事件树仍由宿主管理。')));
     }
     const apply = ctx => {
       lifecycleRevision++;
