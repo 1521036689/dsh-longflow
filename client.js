@@ -360,7 +360,7 @@ function createEndedFoldComponents(React, preferences) {
 }
 
     const BASE = '/plugins/dsh-longflow';
-    const VERSION = '1.2.1';
+    const VERSION = '1.2.2';
     let enabled = true;
     let manualFold = false;
     let overscan = 900;
@@ -369,6 +369,7 @@ function createEndedFoldComponents(React, preferences) {
     let preferenceRevision = 0;
     let lifecycleRevision = 0;
     let settingsWrite = null;
+    let presentationDelegated = false;
     let adapter;
     let flowAdapter;
     let adapterError = null;
@@ -398,7 +399,7 @@ function createEndedFoldComponents(React, preferences) {
       if ([350, 900, 1600].includes(settings.overscan) && overscan !== settings.overscan) { overscan = settings.overscan; notify(); }
     };
     const setFull = value => { if (full !== value) { full = value; notify(); } };
-    const endedFold = createEndedFoldComponents(React, { subscribe, getSnapshot: () => revision, active: () => manualFold && !full });
+    const endedFold = createEndedFoldComponents(React, { subscribe, getSnapshot: () => revision, active: () => !presentationDelegated && manualFold && !full });
     const counts = () => ({ total: rows.size, sleeping: [...rows.values()].filter(x => x.sleeping).length });
     const pretty = bytes => {
       if (!Number.isFinite(bytes)) return '—';
@@ -774,7 +775,8 @@ function createEndedFoldComponents(React, preferences) {
       const metrics = counts();
       const status = adapter?.status();
       const foldReason = manualFold && flowAdapter?.status().reason;
-      const optimized = enabled && !full && status?.compatible && status.wrapped > 0;
+      const hostNative = status?.native === true;
+      const optimized = !hostNative && enabled && !full && status?.compatible && status.wrapped > 0;
       const categories = data?.scan?.categories ?? [];
       const total = categories.reduce((sum, row) => sum + row.bytes, 0);
       const incomplete = categories.some(row => row.truncated || row.errors || row.skippedLinks);
@@ -796,27 +798,30 @@ function createEndedFoldComponents(React, preferences) {
           h('button', { id: 'lf-retry', className: 'lf-button', type: 'button', disabled: busy, onClick: reload }, '重新读取')) : null,
         h('section', { className: 'lf-hero', 'aria-label': '对话呈现状态' },
           h('div', { className: 'lf-hero-top' }, h('span', { className: 'lf-status' }, h('i', { 'data-active': optimized }),
-            full ? '完整呈现中' : optimized ? '轻量呈现已开启' : enabled ? '等待聊天界面' : '使用原生呈现'),
-            h(Switch, { id: 'lf-render', label: '轻量呈现', checked: enabled, disabled: busy || !data, onChange: value => change({ enabled: value }) })),
-          h('div', { className: 'lf-reading' }, h('strong', null, metrics.sleeping), h('span', null, '条历史内容正在休息'),
-            h('small', null, '当前已挂载 ' + (metrics.total - metrics.sleeping) + ' / ' + metrics.total + ' 条消息内容')),
-          h('p', null, '屏幕外的已结束消息按需加载。滚回时，内容会自动恢复。'),
-          h('div', { className: 'lf-hero-actions' }, h('button', { className: 'lf-button', onClick: () => setFull(!full) }, full ? '恢复轻量呈现' : '切换完整呈现'),
-            h('span', null, 'Ctrl + F 或跨屏选择会切换到完整呈现'))),
+            hostNative ? '沿用宿主原生呈现' : full ? '完整呈现中' : optimized ? '轻量呈现已开启' : enabled ? '等待聊天界面' : '使用原生呈现'),
+            h(Switch, { id: 'lf-render', label: '轻量呈现', checked: hostNative ? false : enabled, disabled: busy || !data || hostNative, onChange: value => change({ enabled: value }) })),
+          h('div', { className: 'lf-reading' }, h('strong', null, hostNative ? '原生' : metrics.sleeping),
+            h('span', null, hostNative ? '消息呈现由宿主管理' : '条历史内容正在休息'),
+            h('small', null, hostNative ? '长流不额外挂载或卸载消息内容' : '当前已挂载 ' + (metrics.total - metrics.sleeping) + ' / ' + metrics.total + ' 条消息内容')),
+          h('p', null, hostNative ? '当前宿主已自行管理消息挂载、折叠与滚动位置；长流保留首屏预算、快照与诊断，不再叠加第二套消息休眠。'
+            : '屏幕外的已结束消息按需加载。滚回时，内容会自动恢复。'),
+          h('div', { className: 'lf-hero-actions' }, hostNative ? h('span', null, '消息正文、工作步骤与回复显示沿用宿主偏好')
+            : h('button', { className: 'lf-button', onClick: () => setFull(!full) }, full ? '恢复轻量呈现' : '切换完整呈现'),
+          hostNative ? null : h('span', null, 'Ctrl + F 或跨屏选择会切换到完整呈现'))),
         h('section', { className: 'lf-tuning', 'aria-label': '长对话调节' },
           h('div', { className: 'lf-section-top' }, h('div', null, h('h2', null, '更快进入，慢慢展开'), h('p', null, '按阅读习惯调节，历史始终可以继续向上加载。'))),
           h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-initial' }, '首屏消息预算'), h('p', null, '下次打开时生效；按消息事件计数，界面内容条数可能更多。')),
             h('select', { id: 'lf-initial', value: data?.settings.initialMessages ?? 24, disabled: busy || !data, onChange: event => change({ initialMessages: Number(event.target.value) }) },
               h('option', { value: 24 }, '轻盈 · 24 条'), h('option', { value: 50 }, '宽裕 · 50 条'), h('option', { value: 0 }, '沿用原生'))),
-          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-overscan' }, '滚动预加载'), h('p', null, '预加载越远，滚回越从容，也会多占一些内存。')),
-            h('select', { id: 'lf-overscan', value: data?.settings.overscan ?? 900, disabled: busy || !data, onChange: event => change({ overscan: Number(event.target.value) }) },
+          h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-overscan' }, '滚动预加载'), h('p', null, hostNative ? '此宿主由原生管理滚动邻域，不再使用长流预加载档位。' : '预加载越远，滚回越从容，也会多占一些内存。')),
+            h('select', { id: 'lf-overscan', value: data?.settings.overscan ?? 900, disabled: busy || !data || hostNative, onChange: event => change({ overscan: Number(event.target.value) }) },
               h('option', { value: 350 }, '节省内存'), h('option', { value: 900 }, '均衡'), h('option', { value: 1600 }, '滚动优先'))),
           h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-outline' }, '历史目录加速'),
             h('p', null, data?.performance?.outline?.active ? '本次已加速 ' + ((data.performance.outline.builds ?? 0) + (data.performance.outline.restores ?? 0)) + ' 次重建 · 实时更新沿用原生' : data?.performance?.outline?.reason ?? '等待宿主接口')),
             h(Switch, { id: 'lf-outline', label: '历史目录加速', checked: Boolean(data?.settings.fastOutline), disabled: busy || !data, onChange: value => change({ fastOutline: value }) })),
           h('div', { className: 'lf-control-row' }, h('div', null, h('label', { htmlFor: 'lf-ended-fold' }, '回答结束后收起工作步骤'),
-            h('p', null, '收起后仅显示最终回复，失败或含补充输入的回合也可展开。没有最终回复时保留部分答复；输入与错误提示继续显示。')),
-            h(Switch, { id: 'lf-ended-fold', label: '回答结束后收起工作步骤', checked: data?.settings.manualFold !== false, disabled: busy || !data, onChange: value => change({ manualFold: value }) })),
+            h('p', null, hostNative ? '此宿主由原生策略管理折叠；长流保留用户选择的回复显示，不强制收起。' : '收起后仅显示最终回复，失败或含补充输入的回合也可展开。没有最终回复时保留部分答复；输入与错误提示继续显示。')),
+            h(Switch, { id: 'lf-ended-fold', label: '回答结束后收起工作步骤', checked: hostNative ? false : data?.settings.manualFold !== false, disabled: busy || !data || hostNative, onChange: value => change({ manualFold: value }) })),
           h('p', { className: 'lf-muted' }, data?.performance?.opening?.active
             ? '首屏分批已就绪 · 本次命中 ' + (data.performance.opening.limited ?? 0) + ' 次'
             : data?.performance?.opening?.reason ?? '等待聊天打开服务')),
@@ -928,7 +933,13 @@ function createEndedFoldComponents(React, preferences) {
         }));
       } catch (error) { console.warn('长流设置页不可用', error); }
       try {
-        if (typeof ctx.slots.entries === 'function' && typeof window !== 'undefined' && ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4'].includes(window.__DSH_BOOT__?.release?.version)) {
+        const hostVersion = typeof window !== 'undefined' ? window.__DSH_BOOT__?.release?.version : undefined;
+        // RC4 已由宿主管理隐藏、折叠、滚动锚定与逐步呈现。再包一层消息组件会
+        // 让原生 hidden=until-found 的整页历史提前挂载，并覆盖用户的回复显示偏好。
+        presentationDelegated = hostVersion === '0.3.0-rc.4';
+        if (presentationDelegated) {
+          adapter = { status: () => ({ compatible: true, wrapped: 0, native: true }), refresh() {}, dispose() {} };
+        } else if (typeof ctx.slots.entries === 'function' && ['0.2.2-rc.5', '0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3'].includes(hostVersion)) {
           adapter = wrapEntries(ctx.slots, 'conversation.chat.node', makeBoundary);
           if (endedFold) flowAdapter = wrapEntries(ctx.slots, 'conversation.chat.flow', endedFold.wrapFlow);
           disposers.push(() => adapter?.dispose());

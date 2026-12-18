@@ -7,6 +7,17 @@ const message = (index, session = 'resume') => ({
   location: { kind: 'step', turn: { turn: index, status: 'closed' } },
 });
 
+test('RC4 真实长流开关不会接管聊天节点或卸载仍被原生管理的消息', async () => {
+  const harness = await createClientHarness({ version: '0.3.0-rc.4',
+    settings: { enabled: true, manualFold: true, overscan: 900 } });
+  try {
+    assert.equal(harness.entry.component, harness.native, 'RC4 原生聊天组件保持原样');
+    const instance = harness.mount(harness.native, { node: message(1), sessionId: 'native-rc4' });
+    assert.equal(instance.output, null);
+    assert.equal(instance.renders, 1, '不能叠加第二套休眠或再渲染包装层');
+  } finally { harness.dispose(); }
+});
+
 test('切换或打开长会话时只为视口邻域挂载富内容，其余条目一次渲染直接休眠', async () => {
   const harness = await createClientHarness({ settings: { enabled: true, manualFold: false, overscan: 350 } });
   try {

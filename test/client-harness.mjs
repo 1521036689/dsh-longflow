@@ -99,7 +99,7 @@ function createHooks(onRender) {
  * viewport. Only the wrapper component is rendered; its rich child is observed
  * by identity, which is enough to count how many messages actually mount.
  */
-export async function createClientHarness({ settings = { enabled: true, manualFold: false, overscan: 350 }, viewport = { top: 0, bottom: 600, height: 600 } } = {}) {
+export async function createClientHarness({ settings = { enabled: true, manualFold: false, overscan: 350 }, viewport = { top: 0, bottom: 600, height: 600 }, version = '0.3.0-rc.2' } = {}) {
   let time = 0;
   const frames = new Map(); let nextFrame = 1;
   let observerCallback;
@@ -122,7 +122,7 @@ export async function createClientHarness({ settings = { enabled: true, manualFo
   const source = await fs.readFile(new URL('../client.js', import.meta.url), 'utf8');
   vm.runInNewContext(source, {
     window: {
-      __DSH_BOOT__: { release: { version: '0.3.0-rc.4' } },
+      __DSH_BOOT__: { release: { version } },
       __ModuleLoader__: { load: value => { definition = value; } },
       getSelection: () => selection,
     },

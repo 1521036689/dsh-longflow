@@ -121,12 +121,39 @@ test('启动读取先完成不应作废面板首次读取', async () => {
   } finally { ui.close(); }
 });
 
-for (const version of ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3', '0.3.0-rc.4']) test(version + '聊天接口通过适配门并保留350px', async () => {
+for (const version of ['0.3.0-rc.1', '0.3.0-rc.2', '0.3.0-rc.3']) test(version + '聊天接口通过适配门并保留350px', async () => {
   const original = () => null; const entry = { component: original };
   const ui = await panel({ version, entries: { 'conversation.chat.node': [entry] } });
   try { assert.notEqual(entry.component, original); assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 350); }
   finally { ui.close(); }
   assert.equal(entry.component, original, '卸载必须还原原生组件');
+});
+
+test('RC4 由宿主管理消息、折叠和滚动，长流不替换聊天插槽', async () => {
+  const NativeNode = () => null; const NativeFlow = () => null;
+  const entries = {
+    'conversation.chat.node': [Object.freeze({ component: NativeNode })],
+    'conversation.chat.flow': [Object.freeze({ component: NativeFlow })],
+  };
+  const ui = await panel({ version: '0.3.0-rc.4', entries });
+  try {
+    assert.equal(entries['conversation.chat.node'][0].component, NativeNode);
+    assert.equal(entries['conversation.chat.flow'][0].component, NativeFlow);
+    ui.slotsChanged('conversation.chat.node'); ui.slotsChanged('conversation.chat.flow');
+    assert.equal(entries['conversation.chat.node'][0].component, NativeNode, '插槽刷新后也不能重新叠加消息休眠');
+    assert.equal(entries['conversation.chat.flow'][0].component, NativeFlow, '不能覆盖用户的回复显示与收起策略');
+    const content = text(ui.render());
+    assert.match(content, /沿用宿主原生呈现/);
+    assert.match(content, /不再叠加第二套消息休眠/);
+    assert.doesNotMatch(content, /轻量呈现已开启|等待聊天界面/);
+    assert.equal(find(ui.render(), node => node.props.role === 'alert'), undefined);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.checked, false);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-render').props.disabled, true);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.disabled, true);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-ended-fold').props.disabled, true);
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-overscan').props.value, 350, '保留用户原有档位，回到旧宿主时仍可使用');
+    assert.equal(find(ui.render(), node => node.props.id === 'lf-initial').props.disabled, false, '首屏消息预算仍可使用');
+  } finally { ui.close(); }
 });
 
 test('首次缺接口后重新启用已适配宿主，撤销旧告警且保留350px', async () => {
